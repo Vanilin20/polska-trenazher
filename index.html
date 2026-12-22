@@ -38,6 +38,12 @@ section{padding-block:34px}
 #tip{position:sticky;bottom:12px;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;font-weight:500}
 .card{border:2px solid var(--line);border-radius:18px;background:var(--tint);min-height:230px;display:grid;place-content:center;gap:12px;text-align:center;padding:24px;width:100%}.card .q{font-size:clamp(27px,6vw,38px)}
 .rate{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.rate button{padding-inline:6px}
+.pic{display:block;width:100%;max-height:62vh;object-fit:contain;border-radius:14px;background:var(--tint)}
+.hints{display:flex;flex-wrap:wrap;gap:8px}.hints span{border:2px solid var(--line);border-radius:999px;padding:6px 12px;font-size:15px}.hints span.used{border-color:var(--ok);background:var(--okbg)}.hints i{font-style:normal;color:var(--act);font-size:13px;font-weight:500;margin-inline-start:6px}
+textarea{font:inherit;width:100%;min-height:150px;border:2px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);color:var(--ink);resize:vertical}
+.tw{overflow-x:auto}.nums{border-collapse:collapse;width:100%;font-size:17px}.nums td,.nums th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:start}.nums td,.nums td:last-child{width:50%;vertical-align:top;text-align:start}.nums td b{display:block;color:var(--act)}.nums td+td,.nums th+th{border-inline-start:2px solid var(--line);padding-inline-start:12px}.say{padding:2px 8px;min-height:36px;margin-inline-start:4px}
+.zd{display:grid;gap:2px;padding-inline-start:28px;margin:0}.zd button{display:grid;gap:2px;text-align:start;width:100%;padding:8px 4px;min-height:44px;border-bottom:1px solid var(--line);border-radius:0;font-size:17px}.zd small{color:var(--soft);font-size:15px}
+.btnlike{display:inline-grid;place-items:center;min-height:44px;padding:0 18px;border-radius:12px;cursor:pointer;font-weight:500}
 .tl{display:grid}.tl button{text-align:start;border-bottom:1px solid var(--line);border-radius:0;padding:14px 2px;display:flex;justify-content:space-between;gap:12px}
 .soft{color:var(--soft);font-size:15px}
 .bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--act)}
@@ -66,15 +72,17 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:500;padding:0 0 8px}
   <div class="wrap">
     <section><div class="week" id="week"></div><h2>Або обери інше завдання</h2><p class="soft">У кожному слова з усіх уроків упереміш: те, що пора повторити, і трохи нового.</p><div class="modes" id="modes"></div>
     <div class="row" style="margin-top:14px"><button class="ghost" data-m="hard">Мої помилки</button><button class="ghost" data-m="pairs">Знайти пари</button></div></section>
-    <section style="padding-top:0"><label class="row" for="per">Скільки слів в одному завданні <select id="per" style="width:auto"><option>10</option><option>15</option><option>20</option><option>30</option></select></label><p class="soft" id="known" style="margin-top:10px"></p><p class="soft" id="store"></p></section>
+    <section style="padding-top:0"><label class="row" for="per">Скільки слів в одному завданні <select id="per" style="width:auto"><option>10</option><option>15</option><option>20</option><option>30</option></select></label><p class="soft" id="known" style="margin-top:10px"></p><p class="soft" id="store"></p>
+    <h2 style="margin-top:30px">Копія прогресу</h2><p class="soft">Прогрес живе в цьому браузері. Раз на тиждень-два збережи копію у файл. Тоді, якщо браузер очиститься або зміниш телефон, прогрес можна відновити.</p>
+    <div class="row" style="margin-top:12px"><button class="ghost" id="exp">Зберегти копію у файл</button><label class="ghost btnlike" for="imp">Відновити з файлу</label><input type="file" id="imp" accept=".json,application/json" hidden></div><p class="soft" id="bk" role="status"></p></section>
   </div>
 </div>
 <div id="play" hidden></div>
-<div id="textsV" class="wrap" hidden><section><h2>Тексти</h2><p class="soft">Тут усі тексти, до будь-якого можна повернутися.</p><div id="texts" class="tl"></div></section></div>
+<div id="textsV" class="wrap" hidden><section><h2>Тексти</h2><p class="soft">Тут усі тексти, до будь-якого можна повернутися.</p><div id="texts" class="tl"></div><h2 style="margin-top:36px">Малюнки</h2><p class="soft">Будь-який малюнок можна відкрити: там буде твій збережений опис, його можна переписати.</p><div id="pics" class="tl"></div></section></div>
 <div id="wordsV" class="wrap" hidden><section><h2>Слова</h2><p class="soft">Апка питає всі ці слова. Будь-яке можна вимкнути, а потім повернути.</p>
   <form class="add" id="addF"><input id="addPl" placeholder="Польською" aria-label="Нове слово польською" autocomplete="off"><input id="addUa" placeholder="Українською" aria-label="Переклад українською" autocomplete="off"><button class="main">Додати слово</button></form>
   <p id="addMsg" role="status" class="soft"></p>
   <input id="find" type="search" placeholder="Пошук польською або українською" aria-label="Пошук слова"><div id="words"></div></section></div>
 </main>
-<script src="data.js"></script><script src="zeszyt.js"></script><script src="texts.js"></script><script src="core.js"></script><script src="app.js"></script>
+<script src="data.js"></script><script src="zeszyt.js"></script><script src="texts.js"></script><script src="pics.js"></script><script src="pics-zdania.js"></script><script src="core.js"></script><script src="app.js"></script>
 </body></html>

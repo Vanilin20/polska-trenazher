@@ -39,8 +39,10 @@ async function connect() {
 /* ---------- головна ---------- */
 const INFO = {
   text: ["Прочитати текст", "Коротка історія, питання до неї і слова з неї", "Читання"],
+  pic: ["Опиши малюнок", "Пишеш польською, що бачиш, і порівнюєш з прикладами", "Малюнок"],
   cards: ["Флешкартки", "Згадати слово й перевернути картку", "Флешкартки"],
   type: ["Написати переклад", "Українською дано, польською пишеш", "Переклад"],
+  num: ["Числа", "Таблиця, щоб не плутати 13 і 30, потім години, дати й форми", "Числа"],
   gram: ["Граматика", "Форми, відмінки, час, твої помилки з дз", "Граматика"],
   sent: ["Скласти речення", "Переклад речень з готових слів", "Речення"],
   mix: ["Мікс", "Усього потроху в одному завданні", "Мікс"]
@@ -55,6 +57,7 @@ function home() {
   $("modes").innerHTML = TYPES.map(x => `<button data-m="${x}" class="${did.includes(x) ? "done" : ""}"><b>${INFO[x][0]}</b><span>${INFO[x][1]}</span></button>`).join("");
   $("per").value = S.perDay[0]; if ($("per").selectedIndex < 0) $("per").value = 15;
   const W = P.filter(i => i.kind === "word"), solid = W.filter(i => S.items[i.id]?.[0] >= SOLID).length, seen = W.filter(i => S.items[i.id]).length;
+  backupHint();
   $("known").textContent = `Слів закріплено: ${solid}, у роботі: ${seen - solid}, ще не траплялися: ${W.length - seen}.` + (due ? ` Пора повторити: ${due}.` : "");
 }
 $("home").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (b) practice(b.dataset.m); });
@@ -64,6 +67,8 @@ function log(k) { if (!TYPES.includes(k)) return; const t = today(); S.log[t] = 
 /* ---------- завдання ---------- */
 function practice(mode) {
   if (mode === "text") return reading(pickText(S));
+  if (mode === "num") return numbers();
+  if (mode === "pic") return PICL.length ? picture(pickPic(S)) : empty("Малюнків поки немає.");
   const n = +$("per").value || 15, P = pool(S), of = k => P.filter(i => i.kind === k);
   if (mode === "pairs") return pairs(mixPick(S, of("word"), 30));
   if (mode === "hard") {
@@ -71,8 +76,72 @@ function practice(mode) {
     return l.length ? start(shuffle(l), "hard") : empty("Помилок поки немає. Вони з'являться тут, коли щось не вийде.");
   }
   if (mode === "mix") { const g = Math.round(n * .3), z = Math.max(1, Math.round(n * .15)); return start(shuffle([...mixPick(S, of("word"), n - g - z), ...mixPick(S, of("gram"), g), ...mixPick(S, of("sent"), z)]), "mix"); }
+  if (mode === "gram") return start(mixPick(S, of("gram").filter(i => i.topic !== "gnum"), n), mode);
   start(mixPick(S, of(mode === "gram" ? "gram" : mode === "sent" ? "sent" : "word"), mode === "sent" ? Math.ceil(n * .6) : n), mode);
 }
+/* ---------- числа: спершу таблиця, потім вправи ---------- */
+const TEEN = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+function numbers() {
+  sess = {}; view("play");
+  const sp = w => voice(w) ? `<button class="ghost say" data-say="${esc(w)}" aria-label="Послухати ${esc(w)}">🔊</button>` : "";
+  const cell = n => `<td><b>${n}</b><span lang="pl">${esc(card(n))}</span>${sp(card(n))}</td>`;
+  $("play").innerHTML = `<div class="top"><button class="ghost" id="quit">Вийти</button></div>
+    <h2>Числа: спершу прочитай</h2>
+    <p>Зліва числа 11–19, вони закінчуються на <b lang="pl">-naście</b> (як «-надцять»). Справа десятки на <b lang="pl">-dzieści</b> або <b lang="pl">-dziesiąt</b> (як «-десят»). В одному рядку ті, що легко сплутати. Прочитай уголос кожен рядок.</p>
+    <div class="tw"><table class="nums"><thead><tr><th>11–19</th><th>десятки</th></tr></thead><tbody>
+    ${TEEN.map(d => `<tr>${cell(10 + d)}${cell(d === 1 ? 10 : 10 * d)}</tr>`).join("")}</tbody></table></div>
+    <p class="soft">Ще: 100 <span lang="pl">sto</span>, 200 <span lang="pl">dwieście</span>, 300 <span lang="pl">trzysta</span>, 500 <span lang="pl">pięćset</span>. 25 = <span lang="pl">dwadzieścia pięć</span>, 31 = <span lang="pl">trzydzieści jeden</span>.</p>
+    <h3>Після числа слово змінюється</h3>
+    <ul class="soft"><li><span lang="pl">jeden kot, jedna książka</span></li><li>2, 3, 4: <span lang="pl">dwa koty, trzy książki, cztery lata</span></li><li>5 і більше, а також 12, 13, 14: <span lang="pl">pięć kotów, dwanaście książek, dwadzieścia lat</span></li><li>22, 23, 24 знову як 2–4: <span lang="pl">dwadzieścia dwa lata</span></li></ul>
+    <div><button class="main" id="gonum">Прочитав(-ла), до вправ</button></div>`;
+  $("play").onclick = e => { const b = e.target.closest("[data-say]"); if (b) voice(b.dataset.say)?.(); };
+  $("quit").onclick = quit;
+  $("gonum").onclick = () => { $("play").onclick = null; const n = +$("per").value || 15; start(mixPick(S, pool(S).filter(i => i.topic === "gnum"), n), "num"); };
+}
+/* ---------- опиши малюнок ---------- */
+const picLines = x => (typeof PICZ !== "undefined" && PICZ[x.id] || "").trim().split("\n").filter(Boolean).map(l => l.split("|"));
+const ago = t => { const d = Math.floor((Date.now() - t) / 864e5); return d ? `${d} дн. тому` : "сьогодні"; };
+function picture(x) {
+  sess = {pic: x.id}; view("play");
+  const F = $("play"), draft = "polska-pic-" + x.id, saved = S.desc[x.id], L = picLines(x);
+  F.innerHTML = `<div class="top"><button class="ghost" id="quit">Вийти</button></div>
+    <h2>Опиши, що бачиш</h2><p class="soft">Напиши польською 3–6 речень: хто там, що робить, де що стоїть, яка погода. Потім порівняй з прикладами, виправ, що хочеш, і збережи ще раз.</p>
+    <img class="pic" src="${esc(x.img)}" alt="Малюнок «${esc(x.t)}»">
+    <div class="hints" id="hints">${x.hw.map(h => `<span data-pl="${esc(h.pl)}"><b lang="pl">${esc(h.pl)}</b> – ${esc(h.ua)}${h.isNew ? "<i>нове</i>" : ""}</span>`).join("")}</div>
+    <label for="desc" class="soft">Твій опис${saved ? ` (збережено ${ago(saved[1])})` : ""}</label><textarea id="desc" lang="pl" spellcheck="false" placeholder="Na obrazku widzę…"></textarea>
+    <div class="row"><button class="main" id="chk">Зберегти й порівняти</button></div>
+    <p id="out" role="status"></p><div id="sample"></div>
+    <div><button class="main" id="fin">Готово</button></div>`;
+  const D = $("desc"); let d0 = ""; try { d0 = sessionStorage.getItem(draft) || ""; } catch {}
+  D.value = d0 || saved?.[0] || "";
+  const mark = () => F.querySelectorAll("#hints span").forEach(s => s.classList.toggle("used", usedHint(D.value, s.dataset.pl)));
+  D.oninput = () => { mark(); try { sessionStorage.setItem(draft, D.value); } catch {} }; mark();
+  const sample = () => {
+    if ($("sample").innerHTML) return;
+    $("sample").innerHTML = `<div class="row" style="justify-content:space-between;align-items:center"><h3>Приклади речень (${L.length})</h3><button class="ghost" id="tr" aria-pressed="false">Показати переклад</button></div>
+      <p class="soft" style="margin:6px 0 10px">Так можна сказати про цей малюнок. Твій опис не мусить бути таким самим: візьми звідси слова й побудову речень. Натисни на речення, щоб побачити переклад.</p>
+      <ol class="zd" id="zd">${L.map(([pl, ua]) => `<li><button><span lang="pl">${esc(pl)}</span><small hidden>${esc(ua || "")}</small></button></li>`).join("")}</ol>`;
+    $("zd").onclick = e => { const b = e.target.closest("button"); if (b) b.querySelector("small").hidden ^= 1; };
+    $("tr").onclick = () => { const on = $("tr").getAttribute("aria-pressed") !== "true"; $("tr").setAttribute("aria-pressed", on); $("tr").textContent = on ? "Сховати переклад" : "Показати переклад"; F.querySelectorAll("#zd small").forEach(s => s.hidden = !on); };
+  };
+  if (saved) sample();
+  $("quit").onclick = quit;
+  $("chk").onclick = () => {
+    const text = D.value.trim();
+    if (text.split(/\s+/).length < 4) return void ($("out").textContent = "Спочатку напиши хоча б одне-два речення.");
+    S.desc[x.id] = [text, Date.now()]; save(); try { sessionStorage.removeItem(draft); } catch {}
+    const used = x.hw.filter(h => usedHint(text, h.pl)).length;
+    $("out").textContent = `Збережено. Підказок використано приблизно ${used} з ${x.hw.length}. Порівняй з прикладами нижче: якщо щось хочеш виправити, зміни текст і натисни «Зберегти й порівняти» ще раз.`;
+    sample(); $("sample").scrollIntoView({behavior: "smooth", block: "start"});
+  };
+  $("fin").onclick = () => {
+    const text = D.value.trim();
+    if (text && text !== S.desc[x.id]?.[0]) S.desc[x.id] = [text, Date.now()];
+    if (S.desc[x.id]) { S.pics[x.id] = [(S.pics[x.id]?.[0] || 0) + 1, Date.now()]; log("pic"); } else save();
+    try { sessionStorage.removeItem(draft); } catch {} quit();
+  };
+}
+
 function reading(x) {
   sess = {}; view("play");
   const tapped = new Set(), F = $("play");
@@ -206,8 +275,11 @@ function pairs(p) {
 addEventListener("keydown", e => { if (!$("play").hidden && q?.type === "choice" && !locked && /^[1-4]$/.test(e.key)) $("body").children[e.key - 1]?.click(); });
 
 /* ---------- тексти ---------- */
-function texts() { $("texts").innerHTML = ALLTEXTS.map(x => `<button data-t="${x.id}"><span lang="pl">${x.t}</span><span class="soft">${S.read[x.id] ? "прочитано" : "новий"}</span></button>`).join(""); }
+function texts() {
+  $("pics").innerHTML = PICL.map(x => `<button data-p="${x.id}"><span lang="pl">${esc(x.t)}</span><span class="soft">${S.desc[x.id] ? "є твій опис" : "новий"}</span></button>`).join("");
+  $("texts").innerHTML = ALLTEXTS.map(x => `<button data-t="${x.id}"><span lang="pl">${x.t}</span><span class="soft">${S.read[x.id] ? "прочитано" : "новий"}</span></button>`).join(""); }
 $("texts").onclick = e => { const b = e.target.closest("[data-t]"); if (b) reading(ALLTEXTS.find(x => x.id === b.dataset.t)); };
+$("pics").onclick = e => { const b = e.target.closest("[data-p]"); if (b) picture(PICL.find(x => x.id === b.dataset.p)); };
 
 /* ---------- слова ---------- */
 function words() {
@@ -229,6 +301,26 @@ $("addF").onsubmit = e => {
   if ([...ITEMS.values()].some(i => i.kind === "word" && norm(i.pl) === norm(pl))) return void (M.textContent = `Слово «${pl}» уже є в списку.`);
   S.own[pl] = [ua, Date.now()]; syncOwn(); save(); $("addPl").value = $("addUa").value = ""; M.textContent = `Додано: ${pl} — ${ua}`; words(); $("addPl").focus();
 };
+
+/* ---------- копія прогресу ---------- */
+$("exp").onclick = () => {
+  const d = new Date().toISOString().slice(0, 10), a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], {type: "application/json"})); a.download = `polska-progres-${d}.json`;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  try { localStorage.setItem("polska-backup", Date.now()); } catch {}
+  $("bk").textContent = `Копію збережено у файл polska-progres-${d}.json (папка «Завантаження»).`;
+};
+$("imp").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try { const d = JSON.parse(await f.text()); if (!d || typeof d.items !== "object") throw 0; S = merge(S, d); syncOwn(); save(); home(); $("bk").textContent = "Прогрес відновлено з файлу й об'єднано з тим, що вже був."; }
+  catch { $("bk").textContent = "Це не файл з копією прогресу цієї апки. Вибери файл polska-progres-….json."; }
+};
+function backupHint() {
+  let t = 0; try { t = +localStorage.getItem("polska-backup") || 0; } catch {}
+  const days = Math.floor((Date.now() - t) / 864e5), any = Object.keys(S.items).length > 20;
+  $("bk").textContent = !any ? "" : !t ? "Копії ще не було. Варто зберегти." : days >= 14 ? `Остання копія ${days} дн. тому. Варто зберегти нову.` : `Остання копія: ${days ? days + " дн. тому" : "сьогодні"}.`;
+}
+navigator.storage?.persist?.().catch(() => {});
 
 /* ---------- витинанка ---------- */
 { const ring = (n, r, w, l, c, off = 0) => [...Array(n)].map((_, i) => `<path transform="rotate(${(i + off) * 360 / n}) translate(0 ${-r})" fill="${c}" d="M0 ${l * .5}C${-w} ${l * .2} ${-w} ${-l * .45} ${-w * .35} ${-l * .5}Q0 ${-l * .36} ${w * .35} ${-l * .5}C${w} ${-l * .45} ${w} ${l * .2} 0 ${l * .5}Z"/>`).join("");

@@ -171,6 +171,114 @@ wielbłąd|верблюд
 nosorożec|носоріг
 zając|заєць
 dzik|дикий кабан
+@nowe1|Наперед: тіло і здоров'я|Нові слова, A1–A2
+głowa|голова
+ręka|рука
+noga|нога
+oko|око
+ucho|вухо
+brzuch|живіт
+plecy|спина
+gardło|горло
+boleć|боліти
+gorączka|температура (жар)
+lekarstwo|ліки
+apteka|аптека
+zdrowy|здоровий
+chory|хворий
+odpocząć|відпочити
+@nowe2|Наперед: подорожі й місто|Нові слова, A1–A2
+lotnisko|аеропорт
+samolot|літак
+bilet|квиток
+hotel|готель
+pokój|кімната; номер
+rezerwacja|бронювання
+mapa|карта
+skręcić w lewo|повернути ліворуч
+skręcić w prawo|повернути праворуч
+prosto|прямо
+daleko|далеко
+blisko|близько
+przystanek|зупинка
+spóźnić się|запізнитися
+zgubić|загубити
+zwiedzać|оглядати (місто)
+@nowe3|Наперед: робота й навчання|Нові слова, A1–A2
+praca|робота
+pracować|працювати
+szef|начальник
+kolega z pracy|колега
+umowa|договір
+pensja|зарплата
+spotkanie|зустріч
+zadanie|завдання
+egzamin|іспит
+zdać egzamin|скласти іспит
+uczyć się|вчитися
+nauczyciel|вчитель
+ćwiczenie|вправа
+błąd|помилка
+pamiętać|пам'ятати
+rozumieć|розуміти
+wyjaśnić|пояснити
+@nowe4|Наперед: покупки й гроші|Нові слова, A1–A2
+kupić|купити
+płacić|платити
+kosztować|коштувати
+drogi|дорогий
+tani|дешевий
+reszta|решта (гроші)
+gotówka|готівка
+karta|картка
+paragon|чек
+rozmiar|розмір
+przymierzyć|приміряти
+promocja|знижка, акція
+kasa|каса
+koszyk|кошик
+@nowe5|Наперед: почуття й думки|Нові слова, A1–A2
+szczęśliwy|щасливий
+zmęczony|втомлений
+zły|злий; поганий
+zdenerwowany|знервований
+bać się|боятися
+cieszyć się|радіти
+martwić się|хвилюватися
+wydaje mi się|мені здається
+moim zdaniem|на мою думку
+zgadzam się|я згоден / згодна
+nie zgadzam się|я не згоден / не згодна
+mieć rację|мати рацію
+mieć nadzieję|сподіватися
+@nowe6|Наперед: зв'язки й корисні слова|Нові слова, A1–A2
+ale|але
+bo|бо
+więc|тому, отже
+jeśli|якщо
+chociaż|хоча
+rzadko|рідко
+jeszcze|ще
+razem|разом
+sam|сам
+naprawdę|справді
+chyba|мабуть
+na pewno|напевно
+od razu|відразу
+@nowe7|Наперед: вдома й щодня|Нові слова, A1–A2
+wynająć|винайняти
+sąsiad|сусід
+klucz|ключ
+pranie|прання
+prasować|прасувати
+zakupy|покупки
+obiad|обід
+przepis|рецепт
+głodny|голодний
+spragniony|спраглий
+budzik|будильник
+spieszyć się|поспішати
+mieć czas|мати час
 `;
 
 // З помилок у дз і з вправ на займенники
