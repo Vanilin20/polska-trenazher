@@ -1,350 +1,654 @@
 {
-const $ = id => document.getElementById(id);
+const $ = id => document.getElementById(id), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
-const KEY = "polska-progress";
+const KEY = "polska-progress", TASK = "polska-task", DAY = 864e5;
+const read = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const write = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch { return false; } };
+const parse = s => { try { return JSON.parse(s); } catch { return null; } };
+const pl3 = (n, a, b, c) => { const d = n % 10, h = n % 100; return n + " " + (d === 1 && h !== 11 ? a : d > 1 && d < 5 && (h < 12 || h > 14) ? b : c); };
+const nWords = n => pl3(n, "слово", "слова", "слів");
+const ICON = {x: '<path d="M6 6l12 12M18 6 6 18"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', say: '<path d="M4 10v4h3.5L12 18V6L7.5 10zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'};
+const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
+
 let S = fresh(), sess = null, ref = null, ready = false, timer = 0, saving = false, dirty = false;
-try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) S = merge(fresh(), s); } catch {}
+{ const raw = read(KEY), d = parse(raw); if (raw && !d) write(KEY + "-bad", raw); S = merge(S, clean(d)); }
 
 /* ---------- збереження ---------- */
 function syncOwn() {
   for (const [pl, [ua]] of Object.entries(S.own)) { if (ua) addWord(pl, ua, "own", "", false, true); else ITEMS.delete("c:" + pl); }
+  sorted = null;
 }
+// перед записом забираємо те, що могла зберегти інша вкладка
+function pull() { S = merge(S, clean(parse(read(KEY)))); }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
+  pull();
+  const ok = write(KEY, JSON.stringify(S)); $("warn").hidden = ok || !!ref;
+  if (!ok) $("warn").innerHTML = "<b>Прогрес не зберігається:</b> у браузері немає місця. Збережи копію у файл на вкладці «Прогрес».";
   dirty = true; clearTimeout(timer); timer = setTimeout(push, 1500);
 }
+addEventListener("storage", e => { if (e.key === KEY) { pull(); syncOwn(); if (!sess) route(); } });
+// у застосунку для Android те, чого браузер там не вміє, робить телефон (android/src)
+const PHONE = window.Phone || null, phone = () => parse(PHONE.state()) || {};
+let where = PHONE ? "Прогрес зберігається лише в цьому застосунку." : "Прогрес зберігається лише в цьому браузері.";
+const setWhere = t => { where = t; $("store").textContent = t; };
 async function push() {
   if (!ref || !ready || saving || !dirty) return;
   saving = true; dirty = false;
-  try { await ref.set({json: JSON.stringify(S)}); $("store").textContent = "Прогрес збережено. Він однаковий на телефоні й комп'ютері."; }
-  catch { dirty = true; $("store").textContent = "Не вдалося зберегти прогрес онлайн. Поки що він є лише в цьому браузері."; }
+  try { await ref.set({json: JSON.stringify(S)}); setWhere("Прогрес збережено онлайн, він однаковий на телефоні й комп'ютері."); }
+  catch { dirty = true; setWhere("Не вдалося зберегти прогрес онлайн. Поки що він є лише в цьому браузері."); }
   saving = false; if (dirty) { clearTimeout(timer); timer = setTimeout(push, 8000); }
 }
 async function connect() {
-  const local = "Прогрес зберігається лише в цьому браузері.";
-  $("store").textContent = local;
+  const local = where;
   try {
     const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
     if (!db || !user) return;
     const id = await user.id(); if (!id) return;
     ref = db.doc("data/users/" + id + "/progress");
     ref.onSnapshot(s => {
-      if (s.exists) try { S = merge(S, JSON.parse(s.data().json)); syncOwn(); } catch {}
-      if (!s.metadata?.fromCache && !ready) { ready = true; $("store").textContent = "Прогрес зберігається онлайн: на телефоні й комп'ютері він однаковий."; if (Object.keys(S.items).length || Object.keys(S.off).length) save(); }
+      if (s.exists) { S = merge(S, clean(parse(s.data().json))); syncOwn(); }
+      if (!s.metadata?.fromCache && !ready) { ready = true; setWhere("Прогрес зберігається онлайн, він однаковий на телефоні й комп'ютері."); if (Object.keys(S.items).length || Object.keys(S.off).length) save(); }
       if (!sess) route();
-    }, () => { $("store").textContent = local; });
-  } catch { $("store").textContent = local; }
+    }, () => setWhere(local));
+  } catch { setWhere(local); }
 }
+
+/* ---------- витинанки ---------- */
+const words_ = () => pool(S).filter(i => i.kind === "word");
+const done_ = d => S.log[d]?.length || 0, calm = matchMedia("(prefers-reduced-motion:reduce)"), cnv = () => document.createElement("canvas");
+// колір і візерунок кожного шару залежать лише від дня
+const look = (d, i) => [d * 3 + i, i === 2 ? "--c3" : "--c" + (d * 7 % 5 % 3 + i) % 3];
+const layers = d => [...Array(Math.min(3, done_(d)))].map((_, i) => look(d, i));
+const slot = mode => { const l = S.log[today()] || [], i = l.indexOf(mode); return Math.min(2, i < 0 ? l.length : i); };
+function streak() { let d = today(), n = 0; if (!done_(d)) d--; while (done_(d)) { n++; d--; } return n; }
+const allDays = () => Object.keys(S.log).map(Number).filter(done_).sort((a, b) => a - b);
+function best() { let m = 0, n = 0, p = 0; for (const d of allDays()) { n = d === p + 1 ? n + 1 : 1; p = d; m = Math.max(m, n); } return m; }
+const nDays = n => pl3(n, "день", "дні", "днів");
+// скільки вже вирізано: розминка дає першу половину, саме завдання другу
+let base = 0;
+const cutsOf = s => Math.floor(VYT.size(look(today(), slot(s.mode))[0]) * ((s.b || 0) + (s.then ? .5 : 1 - (s.b || 0)) * (s.n ? s.done / s.n : 0)) + 1e-6);
+// стіна: найновіша найбільша, решта стають, де є місце
+function wall() {
+  const W = $("wall"), w = W.clientWidth, h = W.clientHeight; if (!w || !h) return;
+  const days = allDays().reverse().slice(0, 14), put = [], big_ = Math.min(h * .72, w * .46), key = [w, h, days.map(d => d + ":" + done_(d)), matchMedia("(prefers-color-scheme:dark)").matches].join();
+  if (W.dataset.key === key) return; W.dataset.key = key; $$("canvas", W).forEach(c => c.remove());
+  const ghosts = days.length < 4 ? 4 - days.length : 0;
+  [...days, ...[...Array(ghosts)].map((_, i) => -i - 1)].forEach((d, n) => {
+    const r = VYT.rng(Math.abs(d) * 31 + 7), s = Math.round(big_ * [1, .84, .72, .78, .62, .7, .56][n] || big_ * (.5 + r() * .16)); r(); r();
+    let at = null, m = 1e9;
+    for (let k = 0; k < 260; k++) {
+      const x = -s * .18 + r() * (w - s * .64), y = -s * .16 + r() * (h - s * .7), cx = x + s / 2, cy = y + s / 2;
+      if (put.some(p => Math.hypot(p[0] - cx, p[1] - cy) < (p[2] + s) * .485)) continue;
+      const v = Math.hypot(cx - w * .56, (cy - h * .46) * 1.2); if (v < m) { m = v; at = [cx, cy, s, x, y]; }
+    }
+    if (!at) return; put.push(at);
+    const c = cnv(); d < 0 ? VYT.outline(c, s, [20446, 20458, 20450, 20455][-d - 1], "--edge") : VYT.full(c, s, layers(d)); c.style.left = at[3] + "px"; c.style.top = at[4] + "px"; W.append(c);
+  });
+  W.setAttribute("role", "group"); W.setAttribute("aria-label", days.length ? `Стіна: ${pl3(allDays().length, "витинанка", "витинанки", "витинанок")}` : "Стіна поки порожня");
+}
+// складений папір над питанням займає лише вільне місце, а з відкритою клавіатурою зникає
+const PAPER = '<div class="paper" id="paper" aria-hidden="true"></div>';
+function paper(max = 300, dock = 250) {
+  const B = $("paper"); if (!B || !sess?.mode) return;
+  if (!B.dataset.h) {
+    B.hidden = true; const St = B.parentElement, D = St.nextElementSibling, vh = window.visualViewport && innerHeight - visualViewport.height > 120 ? visualViewport.height : innerHeight;
+    const used = [...St.children].reduce((n, c) => n + (c.classList.contains("card") ? 260 : c.getBoundingClientRect().height) + 10, 34) + $("play").firstChild.offsetHeight + parseFloat(getComputedStyle($("play")).paddingTop) + Math.max(dock, D.offsetHeight) + parseFloat(getComputedStyle(D).marginBottom), h = Math.min(max, vh - used);
+    if (h < 90) { B.dataset.h = 0; return; } B.hidden = false; B.dataset.h = Math.floor(h);
+  }
+  const h = +B.dataset.h; if (!h) return;
+  const [seed, col] = look(today(), slot(sess.mode)), k = cutsOf(sess), old = sess.cut ?? k; sess.cut = k;
+  const c = cnv(); VYT.fold(c, h, seed, col, k); B.replaceChildren(c);
+  if (k > old && !calm.matches) for (let i = old; i < k; i++) { // вирізаний шматок падає
+    const f = cnv(); f.className = "off"; VYT.fold(f, h, seed, col, 0, i); B.append(f);
+    f.animate([{transform: "none", opacity: 1}, {transform: "translateY(70px) rotate(7deg)", opacity: 0}], {duration: 450, easing: "cubic-bezier(.4,0,.8,.6)", fill: "forwards"}).onfinish = () => f.remove();
+  }
+}
+let rz = 0; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (!$("home").hidden) wall(); const B = $("paper"); if (B && sess?.mode) { delete B.dataset.h; paper(...(sess.mode === "cards" ? [170, 150] : [])); } }, 80); });
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change", () => { if (!sess) route(); else paper(); });
+const fit = t => `style="--l:${Math.max(4, ...String(t).split(/[\s-]+/).map(w => w.length))}"`;
 
 /* ---------- головна ---------- */
 const INFO = {
-  text: ["Прочитати текст", "Коротка історія, питання до неї і слова з неї", "Читання"],
-  pic: ["Опиши малюнок", "Пишеш польською, що бачиш, і порівнюєш з прикладами", "Малюнок"],
-  cards: ["Флешкартки", "Згадати слово й перевернути картку", "Флешкартки"],
-  type: ["Написати переклад", "Українською дано, польською пишеш", "Переклад"],
-  num: ["Числа", "Таблиця, щоб не плутати 13 і 30, потім години, дати й форми", "Числа"],
-  gram: ["Граматика", "Форми, відмінки, час, твої помилки з дз", "Граматика"],
-  sent: ["Скласти речення", "Переклад речень з готових слів", "Речення"],
-  mix: ["Мікс", "Усього потроху в одному завданні", "Мікс"]
+  text: ["Прочитати текст", "Текст", "коротка історія й питання до неї"],
+  cards: ["Флешкартки", "Флешкартки", "згадати слово й перевернути картку"],
+  pairs: ["Знайти пари", "Пари", "з'єднати слово з перекладом"],
+  type: ["Написати переклад", "Переклад", "українською дано, польською пишеш"],
+  pic: ["Описати малюнок", "Малюнок", "пишеш, що бачиш, і порівнюєш із прикладами"],
+  sent: ["Скласти речення", "Речення", "переклад із готових слів"],
+  gram: ["Граматика", "Граматика", "форми, відмінки, час і помилки з дз"],
+  num: ["Числа", "Числа", "години, дати й форми після числа"],
+  mix: ["Мікс", "Мікс", "усього потроху"],
+  hard: ["Мої помилки", "Помилки", "те, що не вийшло раніше"]
 };
+const GROUPS = [["Читати", ["text", "cards", "pairs"]], ["Писати", ["type", "pic", "sent"]], ["Правила", ["gram", "num"]], ["Різне", ["mix", "hard"]]];
+const WARMED = ["text", "pic", "num", "gram", "sent"];
+const big = s => s[0].toUpperCase() + s.slice(1);
+const per = () => S.perDay[0];
+const lastTask = () => { const t = parse(read(TASK)); return t && t.day === today() && INFO[t.mode] ? t : null; };
 function home() {
-  const t = today(), k = suggest(S), did = S.log[t] || [], y = S.log[t - 1] || [], P = pool(S), due = P.filter(i => S.items[i.id]?.[1] <= t).length;
-  $("head").textContent = did.length ? "На сьогодні зроблено" : INFO[k][0];
-  $("sub").textContent = did.length ? `Сьогодні: ${did.map(x => INFO[x][2].toLowerCase()).join(", ")}. Завтра буде інше завдання, а якщо хочеться ще, ось наступне: ${INFO[k][2].toLowerCase()}.`
-    : (k === "text" ? `«${pickText(S).t}». ` : "") + INFO[k][1] + "." + (y.length ? ` Вчора: ${y.map(x => INFO[x][2].toLowerCase()).join(", ")}.` : "");
-  $("go").textContent = did.length ? "Зробити ще" : "Почати"; $("go").onclick = () => practice(k);
-  $("week").innerHTML = [6, 5, 4, 3, 2, 1, 0].map(d => { const n = (S.log[t - d] || []).length, wd = ["чт", "пт", "сб", "нд", "пн", "вт", "ср"][(t - d) % 7]; return `<div class="${n ? "on" : ""} ${d ? "" : "now"}"><i>${n || ""}</i>${wd}</div>`; }).join("");
-  $("modes").innerHTML = TYPES.map(x => `<button data-m="${x}" class="${did.includes(x) ? "done" : ""}"><b>${INFO[x][0]}</b><span>${INFO[x][1]}</span></button>`).join("");
-  $("per").value = S.perDay[0]; if ($("per").selectedIndex < 0) $("per").value = 15;
-  const W = P.filter(i => i.kind === "word"), solid = W.filter(i => S.items[i.id]?.[0] >= SOLID).length, seen = W.filter(i => S.items[i.id]).length;
-  backupHint();
-  $("known").textContent = `Слів закріплено: ${solid}, у роботі: ${seen - solid}, ще не траплялися: ${W.length - seen}.` + (due ? ` Пора повторити: ${due}.` : "");
+  const t = today(), k = suggest(S), did = S.log[t] || [], T = lastTask(), w = WARMED.includes(k) ? Math.min(WARM, dueWords(S).length) : 0;
+  $("head").textContent = T ? INFO[T.mode][0] : did.length ? "На сьогодні зроблено" : INFO[k][0];
+  const plan = (w ? `${nWords(w)} на повторення, потім ` : "") + (k === "text" ? `«${pickText(S).t}»` : INFO[k][2]);
+  $("sub").textContent = T ? (T.q ? `Зупинка на ${T.done + 1} з ${T.n}.` : "Завдання не закінчене.") : did.length ? `Хочеш ще? Наступне завдання: ${INFO[k][1].toLowerCase()}.` : big(plan) + ".";
+  $("go").textContent = T ? "Продовжити" : did.length ? "Зробити ще" : "Почати"; $("go").onclick = () => T ? resume(T) : practice(k);
+  const n = streak(), all = allDays().length, m = T ? T.mode : k;
+  $("tag").hidden = !all; $("tag").textContent = n > 1 ? `${nDays(n)} поспіль` : pl3(all, "витинанка", "витинанки", "витинанок"); wall();
+  VYT.fold($("lead"), 124, ...look(t, slot(m)), T ? cutsOf(T) : 0); widgetSoon();
+  $("modes").innerHTML = GROUPS.map(([g, l]) => `<dt>${g}</dt><dd>${l.map(x => `<button data-m="${x}" ${did.includes(x) ? `class="done" aria-label="${INFO[x][1]}, сьогодні зроблено"` : ""}><span>${INFO[x][1]}</span>${did.includes(x) ? icon("ok") : ""}</button>`).join("")}</dd>`).join("");
 }
-$("home").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (b) practice(b.dataset.m); });
-$("per").onchange = e => { S.perDay = [+e.target.value, Date.now()]; save(); home(); };
-function log(k) { if (!TYPES.includes(k)) return; const t = today(); S.log[t] = uniq([...(S.log[t] || []), k]); save(); }
+$("modes").onclick = e => { const b = e.target.closest("[data-m]"); if (b) practice(b.dataset.m); };
+function log(k) { if (!LOGGED.includes(k)) return; const t = today(); S.log[t] = uniq([...(S.log[t] || []), k]); save(); }
 
-/* ---------- завдання ---------- */
-function practice(mode) {
-  if (mode === "text") return reading(pickText(S));
-  if (mode === "num") return numbers();
-  if (mode === "pic") return PICL.length ? picture(pickPic(S)) : empty("Малюнків поки немає.");
-  const n = +$("per").value || 15, P = pool(S), of = k => P.filter(i => i.kind === k);
-  if (mode === "pairs") return pairs(mixPick(S, of("word"), 30));
+/* ---------- вхід і вихід із завдання ---------- */
+const inPlay = () => { try { return !!history.state?.play; } catch { return false; } };
+function enter(s) { sess = s; view("play"); $("play").className = ""; $("play").onclick = null; if (!inPlay()) try { history.pushState({play: 1}, ""); } catch {} }
+function leave() { stopKeep(); sess = null; $("play").innerHTML = ""; push(); route(); }
+function quit() { if (inPlay()) history.back(); else leave(); }
+addEventListener("popstate", () => { if (inPlay()) { const t = lastTask(); if (!sess) { if (t) resume(t); else { history.replaceState(null, ""); route(); } } } else if (sess) leave(); else route(); });
+// незакінчене завдання переживає закриту вкладку
+function keep() { if (!sess?.mode) return; const {q, bad, mode, then, id, ...r} = sess; write(TASK, JSON.stringify({day: today(), mode, then, id, base, ...(q ? {q: q.map(x => [x.it.id, x.retry || 0, x.w || 0]), bad: bad.map(i => i.id), n: r.n, done: r.done, right: r.right, almost: r.almost, b: r.b} : {})})); }
+let stopKeep = () => {};
+function resume(t) {
+  base = t.base || 0;
+  if (t.q) {
+    const q = t.q.map(([id, retry, w]) => ({it: ITEMS.get(id), retry, w})).filter(x => x.it);
+    enter({...t, q, bad: (t.bad || []).map(i => ITEMS.get(i)).filter(Boolean)}); return next();
+  }
+  if (t.mode === "text") { const x = ALLTEXTS.find(x => x.id === t.id); if (x) return reading(x); }
+  if (t.mode === "pic") { const x = PICL.find(x => x.id === t.id); if (x) return picture(x); }
+  write(TASK, null); practice(t.mode, true);
+}
+function empty(title, msg, mode) {
+  enter({}); $("play").innerHTML = top() + `<div class="stage"><h1>${title}</h1><p>${msg}</p></div><div class="dock">${mode ? `<button class="main" id="alt">${INFO[mode][0]}</button>` : `<button class="main" id="back">На головну</button>`}</div>`;
+  $("quit").onclick = quit; if (mode) $("alt").onclick = () => practice(mode); else $("back").onclick = quit;
+}
+function practice(mode, warm, half = 0) {
+  base = half;
+  const n = per(), P = pool(S), of = k => P.filter(i => i.kind === k), W = !warm && WARMED.includes(mode) ? warmup(S) : [];
+  if (["text", "pic", "num"].includes(mode)) {
+    if (W.length > 2) return start(W, mode, W.length, true);
+    if (mode === "text") return reading(pickText(S));
+    if (mode === "pic") return PICL.length ? picture(pickPic(S)) : empty("Малюнків немає", "Їх можна додати за інструкцією «Як додавати».");
+    return Object.values(S.log).filter(l => l.includes("num")).length < 3 ? numbers() : numTask();
+  }
+  if (mode === "pairs") return pairs(wordPick(S, of("word"), 30));
   if (mode === "hard") {
     const l = P.filter(i => S.items[i.id]?.[2] > 0).sort((a, b) => S.items[b.id][2] - S.items[a.id][2]).slice(0, n);
-    return l.length ? start(shuffle(l), "hard") : empty("Помилок поки немає. Вони з'являться тут, коли щось не вийде.");
+    return l.length ? start(shuffle(l), mode) : empty("Помилок немає", "Слово з'явиться тут, коли щось не вийде.");
   }
-  if (mode === "mix") { const g = Math.round(n * .3), z = Math.max(1, Math.round(n * .15)); return start(shuffle([...mixPick(S, of("word"), n - g - z), ...mixPick(S, of("gram"), g), ...mixPick(S, of("sent"), z)]), "mix"); }
-  if (mode === "gram") return start(mixPick(S, of("gram").filter(i => i.topic !== "gnum"), n), mode);
-  start(mixPick(S, of(mode === "gram" ? "gram" : mode === "sent" ? "sent" : "word"), mode === "sent" ? Math.ceil(n * .6) : n), mode);
+  if (mode === "type") {
+    const l = wordPick(S, of("word").filter(i => S.items[i.id]), n, false);
+    return l.length > 4 ? start(l, mode) : empty("Спершу флешкартки", "Тут пишеш слова, які вже траплялися. Поки що їх замало.", "cards");
+  }
+  if (mode === "mix") { const g = Math.round(n * .3), z = Math.max(1, Math.round(n * .15)); return start(shuffle([...wordPick(S, of("word"), n - g - z), ...mixPick(S, of("gram"), g), ...mixPick(S, of("sent"), z)]), mode); }
+  if (mode === "gram") return start([...W, ...mixPick(S, of("gram").filter(i => i.topic !== "gnum"), n)], mode, W.length);
+  if (mode === "sent") return start([...W, ...mixPick(S, of("sent"), Math.ceil(n * .6))], mode, W.length);
+  start(wordPick(S, of("word"), n), "cards");
 }
-/* ---------- числа: спершу таблиця, потім вправи ---------- */
-const TEEN = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-function numbers() {
-  sess = {}; view("play");
-  const sp = w => voice(w) ? `<button class="ghost say" data-say="${esc(w)}" aria-label="Послухати ${esc(w)}">🔊</button>` : "";
-  const cell = n => `<td><b>${n}</b><span lang="pl">${esc(card(n))}</span>${sp(card(n))}</td>`;
-  $("play").innerHTML = `<div class="top"><button class="ghost" id="quit">Вийти</button></div>
-    <h2>Числа: спершу прочитай</h2>
-    <p>Зліва числа 11–19, вони закінчуються на <b lang="pl">-naście</b> (як «-надцять»). Справа десятки на <b lang="pl">-dzieści</b> або <b lang="pl">-dziesiąt</b> (як «-десят»). В одному рядку ті, що легко сплутати. Прочитай уголос кожен рядок.</p>
-    <div class="tw"><table class="nums"><thead><tr><th>11–19</th><th>десятки</th></tr></thead><tbody>
-    ${TEEN.map(d => `<tr>${cell(10 + d)}${cell(d === 1 ? 10 : 10 * d)}</tr>`).join("")}</tbody></table></div>
-    <p class="soft">Ще: 100 <span lang="pl">sto</span>, 200 <span lang="pl">dwieście</span>, 300 <span lang="pl">trzysta</span>, 500 <span lang="pl">pięćset</span>. 25 = <span lang="pl">dwadzieścia pięć</span>, 31 = <span lang="pl">trzydzieści jeden</span>.</p>
-    <h3>Після числа слово змінюється</h3>
-    <ul class="soft"><li><span lang="pl">jeden kot, jedna książka</span></li><li>2, 3, 4: <span lang="pl">dwa koty, trzy książki, cztery lata</span></li><li>5 і більше, а також 12, 13, 14: <span lang="pl">pięć kotów, dwanaście książek, dwadzieścia lat</span></li><li>22, 23, 24 знову як 2–4: <span lang="pl">dwadzieścia dwa lata</span></li></ul>
-    <div><button class="main" id="gonum">Прочитав(-ла), до вправ</button></div>`;
-  $("play").onclick = e => { const b = e.target.closest("[data-say]"); if (b) voice(b.dataset.say)?.(); };
-  $("quit").onclick = quit;
-  $("gonum").onclick = () => { $("play").onclick = null; const n = +$("per").value || 15; start(mixPick(S, pool(S).filter(i => i.topic === "gnum"), n), "num"); };
-}
-/* ---------- опиши малюнок ---------- */
-const picLines = x => (typeof PICZ !== "undefined" && PICZ[x.id] || "").trim().split("\n").filter(Boolean).map(l => l.split("|"));
-const ago = t => { const d = Math.floor((Date.now() - t) / 864e5); return d ? `${d} дн. тому` : "сьогодні"; };
-function picture(x) {
-  sess = {pic: x.id}; view("play");
-  const F = $("play"), draft = "polska-pic-" + x.id, saved = S.desc[x.id], L = picLines(x);
-  F.innerHTML = `<div class="top"><button class="ghost" id="quit">Вийти</button></div>
-    <h2>Опиши, що бачиш</h2><p class="soft">Напиши польською 3–6 речень: хто там, що робить, де що стоїть, яка погода. Потім порівняй з прикладами, виправ, що хочеш, і збережи ще раз.</p>
-    <img class="pic" src="${esc(x.img)}" alt="Малюнок «${esc(x.t)}»">
-    <div class="hints" id="hints">${x.hw.map(h => `<span data-pl="${esc(h.pl)}"><b lang="pl">${esc(h.pl)}</b> – ${esc(h.ua)}${h.isNew ? "<i>нове</i>" : ""}</span>`).join("")}</div>
-    <label for="desc" class="soft">Твій опис${saved ? ` (збережено ${ago(saved[1])})` : ""}</label><textarea id="desc" lang="pl" spellcheck="false" placeholder="Na obrazku widzę…"></textarea>
-    <div class="row"><button class="main" id="chk">Зберегти й порівняти</button></div>
-    <p id="out" role="status"></p><div id="sample"></div>
-    <div><button class="main" id="fin">Готово</button></div>`;
-  const D = $("desc"); let d0 = ""; try { d0 = sessionStorage.getItem(draft) || ""; } catch {}
-  D.value = d0 || saved?.[0] || "";
-  const mark = () => F.querySelectorAll("#hints span").forEach(s => s.classList.toggle("used", usedHint(D.value, s.dataset.pl)));
-  D.oninput = () => { mark(); try { sessionStorage.setItem(draft, D.value); } catch {} }; mark();
-  const sample = () => {
-    if ($("sample").innerHTML) return;
-    $("sample").innerHTML = `<div class="row" style="justify-content:space-between;align-items:center"><h3>Приклади речень (${L.length})</h3><button class="ghost" id="tr" aria-pressed="false">Показати переклад</button></div>
-      <p class="soft" style="margin:6px 0 10px">Так можна сказати про цей малюнок. Твій опис не мусить бути таким самим: візьми звідси слова й побудову речень. Натисни на речення, щоб побачити переклад.</p>
-      <ol class="zd" id="zd">${L.map(([pl, ua]) => `<li><button><span lang="pl">${esc(pl)}</span><small hidden>${esc(ua || "")}</small></button></li>`).join("")}</ol>`;
-    $("zd").onclick = e => { const b = e.target.closest("button"); if (b) b.querySelector("small").hidden ^= 1; };
-    $("tr").onclick = () => { const on = $("tr").getAttribute("aria-pressed") !== "true"; $("tr").setAttribute("aria-pressed", on); $("tr").textContent = on ? "Сховати переклад" : "Показати переклад"; F.querySelectorAll("#zd small").forEach(s => s.hidden = !on); };
-  };
-  if (saved) sample();
-  $("quit").onclick = quit;
-  $("chk").onclick = () => {
-    const text = D.value.trim();
-    if (text.split(/\s+/).length < 4) return void ($("out").textContent = "Спочатку напиши хоча б одне-два речення.");
-    S.desc[x.id] = [text, Date.now()]; save(); try { sessionStorage.removeItem(draft); } catch {}
-    const used = x.hw.filter(h => usedHint(text, h.pl)).length;
-    $("out").textContent = `Збережено. Підказок використано приблизно ${used} з ${x.hw.length}. Порівняй з прикладами нижче: якщо щось хочеш виправити, зміни текст і натисни «Зберегти й порівняти» ще раз.`;
-    sample(); $("sample").scrollIntoView({behavior: "smooth", block: "start"});
-  };
-  $("fin").onclick = () => {
-    const text = D.value.trim();
-    if (text && text !== S.desc[x.id]?.[0]) S.desc[x.id] = [text, Date.now()];
-    if (S.desc[x.id]) { S.pics[x.id] = [(S.pics[x.id]?.[0] || 0) + 1, Date.now()]; log("pic"); } else save();
-    try { sessionStorage.removeItem(draft); } catch {} quit();
-  };
-}
+const numTask = () => start(mixPick(S, pool(S).filter(i => i.topic === "gnum"), per()), "num");
+const top = (i, n, title = "") => `<div class="top"><button class="x" id="quit" aria-label="Вийти">${icon("x")}</button>${title ? `<h2>${title}</h2>` : ""}${n ? `<span class="soft">${Math.min(n, i + 1)} з ${n}</span>` : ""}</div>`;
 
-function reading(x) {
-  sess = {}; view("play");
-  const tapped = new Set(), F = $("play");
-  const html = s => esc(s).replace(/\{([^|}]+)\|([^}]+)\}/g, (_, f, w) => `<button class="gl" data-w="${w}">${f}</button>`);
-  F.innerHTML = `<div class="top"><button class="ghost" id="quit">Вийти</button></div><h2 lang="pl">${x.t}</h2><p class="soft">${x.w ? x.w : "Підкреслені слова можна натиснути, щоб побачити переклад."}</p><div class="read" lang="pl" style="display:grid;gap:14px">${x.p.map(p => `<p>${html(p)}</p>`).join("")}</div><p id="tip" role="status" hidden></p>
-    <h2>Питання</h2>${x.q.map(([q, ...o], i) => `<fieldset><legend lang="pl">${q}</legend><div class="opts">${shuffle(o).map(v => `<button class="opt" data-q="${i}">${v}</button>`).join("")}</div></fieldset>`).join("")}<p id="res" role="status"></p><div><button class="main" id="nx">Далі до слів з тексту</button></div>`;
-  $("quit").onclick = quit; let bad = 0;
-  F.querySelector(".read").onclick = e => {
-    const b = e.target.closest(".gl"); if (!b) return;
-    F.querySelectorAll(".gl.on").forEach(i => i.classList.remove("on")); b.classList.add("on");
-    const it = ITEMS.get("w:" + b.dataset.w); tapped.add(it); $("tip").hidden = false; $("tip").textContent = `${it.pl} — ${it.ua}`;
-  };
-  F.querySelectorAll("fieldset").forEach(f => f.onclick = e => {
-    const b = e.target.closest(".opt"); if (!b || b.disabled) return;
-    const right = x.q[b.dataset.q][1]; $("tip").hidden = true;
-    for (const o of f.querySelectorAll(".opt")) { o.disabled = true; if (o.textContent === right) o.classList.add("ok"); }
-    if (b.textContent !== right) { b.classList.add("no"); bad++; }
-    if (!F.querySelector(".opt:not(:disabled)")) $("res").textContent = `Правильно: ${x.q.length - bad} з ${x.q.length}.`;
-  });
-  $("nx").onclick = () => {
-    S.read[x.id] = [(S.read[x.id]?.[0] || 0) + 1, Date.now()]; log("text");
-    const W = textWords(x), first = shuffle([...tapped]).slice(0, 8), more = mixPick(S, W.filter(i => active(S, i) && !tapped.has(i)), 8 - first.length);
-    start(shuffle([...first, ...more]), "text");
-  };
+/* ---------- вправи ---------- */
+let q = null, chosen = [], locked = false;
+function start(list, mode, w = 0, then = false) {
+  enter({q: list.map((it, i) => ({it, w: i < w ? 1 : 0})), n: list.length, done: 0, right: 0, almost: 0, bad: [], mode, then, b: base}); next();
 }
-function view(id) { for (const v of ["home", "play", "textsV", "wordsV"]) $(v).hidden = v !== id; $("nav").hidden = id === "play"; scrollTo(0, 0); }
-function empty(msg) { sess = {}; view("play"); $("play").innerHTML = `<h2>Тут порожньо</h2><p>${msg}</p><div><button class="main" id="back">На головну</button></div>`; $("back").onclick = quit; }
-function quit() { sess = null; push(); route(); }
-function start(list, mode) {
-  sess = {q: list.map(it => ({it})), n: list.length, done: 0, right: 0, bad: [], mode};
-  view("play"); next();
-}
-const head = () => `<div class="top"><button class="ghost" id="quit">Вийти</button><span class="bar"><i style="width:${100 * sess.done / sess.n}%"></i></span><span class="soft">${sess.done} / ${sess.n}</span></div>`;
+const tag = (it, x) => x.w && !x.retry ? "Розминка. " : "";
+const after = (it, retry, l = "") => { const a = retry ? "ще раз" : S.items[it.id] ? "" : "нове"; return a && (/[?.]$/.test(l) ? " " + big(a) : ", " + a); };
 function face([h, m]) {
   const hand = (a, l, w) => `<line x2="${l * Math.sin(a)}" y2="${-l * Math.cos(a)}" stroke="var(--ink)" stroke-width="${w}" stroke-linecap="round"/>`;
   return `<svg class="face" viewBox="-60 -60 120 120" role="img" aria-label="${h}:${String(m).padStart(2, "0")}"><circle r="55" fill="var(--tint)" stroke="var(--act)" stroke-width="5"/>${[...Array(12)].map((_, i) => `<text x="${43 * Math.sin((i + 1) * Math.PI / 6)}" y="${-43 * Math.cos((i + 1) * Math.PI / 6) + 4}" text-anchor="middle" font-size="11" fill="var(--ink)">${i + 1}</text>`).join("")}${hand((h % 12 + m / 60) * Math.PI / 6, 22, 5)}${hand(m * Math.PI / 30, 32, 3)}<circle r="4" fill="var(--act)"/></svg>`;
 }
-let q = null, chosen = [], locked = false;
+const POL = /[ąćęłńóśźż]/i;
 function next() {
-  if (!sess.q.length) return finish();
-  const {it, retry} = sess.q[0];
-  if (sess.mode === "cards") return card2(it, retry);
+  keep();
+  if (!sess.q.length) { if (sess.then) { const m = sess.mode; return practice(m, true, .5); } return finish(); }
+  const x = sess.q[0], {it, retry} = x;
+  if (sess.mode === "cards") return card2(x);
   q = ask(it, S.items[it.id]?.[0] || 0, sess.mode === "type" ? "type" : ""); q.retry = retry; chosen = []; locked = false;
-  const isNew = !S.items[it.id];
-  $("play").innerHTML = head() + `<p class="soft">${q.label}${isNew ? " · нове" : retry ? " · ще раз" : ""}</p>${q.clock ? face(q.clock) : ""}<p class="q">${esc(q.prompt).replace("___", "<span aria-label='пропуск'>____</span>")}</p>${q.sub ? `<p class="soft">${esc(q.sub)}</p>` : ""}<div id="body"></div><div id="fb" role="status"></div>`;
+  const long = q.prompt.length > 28 || q.type === "tiles" || q.prompt.includes("___"), label = `${tag(it, x)}${q.label}${after(it, retry, q.label)}`;
+  $("play").innerHTML = top(sess.done, sess.n) + `<div class="stage">${PAPER}<p class="soft">${label}</p>${q.clock ? face(q.clock) : ""}<h1 class="q ${long ? "long" : ""}" ${fit(q.prompt)} id="ask" tabindex="-1">${esc(q.prompt).replace("___", '<span class="gap" id="gap"><span aria-hidden="true">____</span></span>')}</h1>${q.sub ? `<p class="soft">${esc(q.sub)}</p>` : ""}${q.type === "tiles" ? '<div class="tiles" id="line" aria-label="Твоє речення"></div>' : ""}</div><div class="dock" id="dock"></div>`;
   $("quit").onclick = quit;
-  const B = $("body");
+  const B = $("dock");
   if (q.type === "choice") {
-    B.className = "opts"; B.innerHTML = q.options.map((o, i) => `<button class="opt" data-o="${i}">${esc(o)}</button>`).join("");
-    B.onclick = e => { const b = e.target.closest("[data-o]"); if (b && !locked) answer(q.options[b.dataset.o], b); };
+    B.innerHTML = `<div class="opts">${q.options.map((o, i) => `<button class="opt" data-o="${i}">${esc(o)}</button>`).join("")}</div>`;
+    B.onclick = e => { const b = e.target.closest("[data-o]"); if (b && !locked) answer(q.options[b.dataset.o]); };
+    $("ask").focus({preventScroll: true});
   } else if (q.type === "tiles") {
-    B.innerHTML = `<div class="tiles" id="line" aria-label="Твоє речення"></div><div class="tiles" id="bank" style="margin-block:14px">${q.tiles.map((w, i) => `<button data-i="${i}">${esc(w)}</button>`).join("")}</div><div class="row"><button class="main" id="check">Перевірити</button><button class="ghost" id="dunno">Не знаю</button></div>`;
-    const draw = () => { $("line").innerHTML = chosen.map((i, k) => `<button data-k="${k}">${esc(q.tiles[i])}</button>`).join(""); for (const b of $("bank").children) b.disabled = chosen.includes(+b.dataset.i); };
+    B.innerHTML = `<div class="tiles" id="bank">${q.tiles.map((w, i) => `<button data-i="${i}">${esc(w)}</button>`).join("")}</div><div class="two"><button class="ghost" id="dunno">Не знаю</button><button class="main" id="check" disabled>Перевірити</button></div>`;
+    const draw = () => { $("line").innerHTML = chosen.map((i, k) => `<button data-k="${k}">${esc(q.tiles[i])}</button>`).join(""); for (const b of $("bank").children) b.disabled = chosen.includes(+b.dataset.i); $("check").disabled = !chosen.length; };
     $("bank").onclick = e => { const b = e.target.closest("[data-i]"); if (b && !locked) { chosen.push(+b.dataset.i); draw(); } };
     $("line").onclick = e => { const b = e.target.closest("[data-k]"); if (b && !locked) { chosen.splice(+b.dataset.k, 1); draw(); } };
-    $("check").onclick = () => chosen.length && answer(chosen.map(i => q.tiles[i]).join(" "));
-    $("dunno").onclick = () => answer("");
+    $("check").onclick = () => answer(chosen.map(i => q.tiles[i]).join(" ")); $("dunno").onclick = () => answer("");
+    $("ask").focus({preventScroll: true});
   } else {
-    B.innerHTML = `<form id="tf" style="display:grid;gap:12px"><input id="ans" lang="pl" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Відповідь польською"><div class="keys">${[..."ąćęłńóśźż"].map(c => `<button type="button" data-c="${c}">${c}</button>`).join("")}</div><div class="row"><button class="main">Перевірити</button><button type="button" class="ghost" id="dunno">Не знаю</button></div></form>`;
-    const a = $("ans"); a.focus({preventScroll: true});
-    B.querySelector(".keys").onclick = e => { const c = e.target.dataset.c; if (c && !locked) { a.setRangeText(c, a.selectionStart, a.selectionEnd, "end"); a.focus(); } };
-    $("tf").onsubmit = e => { e.preventDefault(); if (!locked && a.value.trim()) answer(a.value); };
+    B.innerHTML = `<form id="tf" style="display:grid;gap:10px"><p id="syn" role="status" hidden></p><input id="ans" lang="pl" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Відповідь польською"><div class="keys">${[..."ąćęłńóśźż"].map(c => `<button type="button" data-c="${c}">${c}</button>`).join("")}</div><div class="two"><button type="button" class="ghost" id="dunno">Не знаю</button><button class="main" id="check" disabled>Перевірити</button></div></form>`;
+    const a = $("ans"); a.focus({preventScroll: true}); a.oninput = () => $("check").disabled = !a.value.trim();
+    // клавіатура телефона не ховається, коли тиснеш літеру з хвостиком
+    B.querySelector(".keys").onpointerdown = e => { if (e.target.dataset.c) e.preventDefault(); };
+    B.querySelector(".keys").onclick = e => { const c = e.target.dataset.c; if (c && !locked) { a.setRangeText(c, a.selectionStart, a.selectionEnd, "end"); a.focus({preventScroll: true}); a.oninput(); } };
+    $("tf").onsubmit = e => { e.preventDefault(); if (!locked && a.value.trim()) answer(a.value.trim()); };
     $("dunno").onclick = () => !locked && answer("");
   }
+  paper();
 }
-function card2(it, retry) {
-  q = null; locked = false;
-  const pl = variants(it.pl).join(" / "), flip = it.cog || (S.items[it.id]?.[0] || 0) >= 1, a = flip ? it.ua : pl, b = flip ? pl : it.ua, speak = voice(variants(it.pl)[0]);
-  $("play").innerHTML = head() + `<p class="soft">Згадай ${flip ? "польське слово" : "переклад"}${S.items[it.id] ? retry ? " · ще раз" : "" : " · нове"}</p><button class="card" id="card"><span class="q">${esc(a)}</span><span class="soft">Натисни, щоб перевернути</span></button><div id="fb" role="status"></div>`;
-  $("quit").onclick = quit; $("card").focus({preventScroll: true});
-  $("card").onclick = () => {
-    if (locked) return; locked = true;
-    $("card").innerHTML = `<span class="soft">${esc(a)}</span><span class="q">${esc(b)}</span>`;
-    $("fb").innerHTML = `<div style="display:grid;gap:12px"><div class="rate"><button class="ghost" data-r="no">Не знаю</button><button class="ghost" data-r="almost">Важко</button><button class="main" data-r="ok">Знаю</button></div><div class="row">${speak ? `<button class="ghost" id="say">Послухати</button>` : ""}<button class="ghost" id="easy">Легке, не питати</button></div></div>`;
-    if (speak) $("say").onclick = speak;
-    $("easy").onclick = () => { S.off[it.id] = [1, Date.now()]; save(); sess.q = sess.q.filter(x => x.it !== it); sess.done++; next(); };
-    $("fb").querySelector(".rate").onclick = e => { const r = e.target.dataset.r; if (r) { settle(it, r, retry); next(); } };
-    $("fb").querySelector("[data-r=ok]").focus({preventScroll: true});
-  };
+// що саме не збіглося: спільні літери лишаються, інші підкреслено
+function diff(a, b, by = "") {
+  const A = by ? a.split(by) : [...a], B = by ? b.split(by) : [...b], eq = (x, y) => norm(x) === norm(y) || x === y;
+  const L = Array.from({length: A.length + 1}, () => Array(B.length + 1).fill(0));
+  for (let i = A.length - 1; i >= 0; i--) for (let j = B.length - 1; j >= 0; j--) L[i][j] = eq(A[i], B[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  if (L[0][0] < Math.max(A.length, B.length) * .5) return [esc(a), esc(b)]; // зовсім різні слова літерами не порівнюємо
+  const oa = [], ob = []; let i = 0, j = 0;
+  while (i < A.length || j < B.length) {
+    if (i < A.length && j < B.length && eq(A[i], B[j])) { oa.push(esc(A[i++])); ob.push(esc(B[j++])); }
+    else if (j >= B.length || (i < A.length && L[i + 1][j] >= L[i][j + 1])) oa.push(`<u>${esc(A[i++])}</u>`); else ob.push(`<u>${esc(B[j++])}</u>`);
+  }
+  return [oa.join(by).replace(/<\/u>( ?)<u>/g, "$1"), ob.join(by).replace(/<\/u>( ?)<u>/g, "$1")];
+}
+function sheet(res, title, body, nextFn, extra = "") {
+  const D = $("dock") || $("play").querySelector(".dock");
+  D.onclick = null; D.className = "dock sheet " + res;
+  D.innerHTML = `<div role="status" style="display:grid;gap:6px"><h2>${title}</h2>${body}</div>${extra}<button class="main" id="nx">Далі</button>`;
+  $("nx").onclick = nextFn; $("nx").focus({preventScroll: true});
+}
+const sayBtn = t => voice(t) ? `<button class="say" data-say="${esc(t)}">${icon("say")}Послухати</button>` : "";
+$("play").addEventListener("click", e => { const b = e.target.closest("[data-say]"); if (b) voice(b.dataset.say)?.(); });
+function answer(val) {
+  if (locked) return;
+  const res = check(q, val), {it, retry} = sess.q[0];
+  if (res === "synonym") { $("syn").hidden = false; $("syn").innerHTML = `<b>Це теж правильно.</b> Але тут потрібне інше слово, на «${esc(q.answers[0][0])}».`; $("ans").select(); return; }
+  locked = true; settle(it, res, retry); paper();
+  const right = q.answers.reduce((a, b) => val && dist(norm(b), norm(val)) < dist(norm(a), norm(val)) ? b : a), pol = q.type !== "choice" || q.answers[0] !== it.ua;
+  const gap = $("gap"); if (gap) { gap.className = "gap in"; gap.textContent = res === "ok" && q.answers.map(norm).includes(norm(val)) ? val : right; }
+  let body = "";
+  if (res === "ok") body = q.word || q.say || gap ? "" : `<p lang="pl"><b>${esc(q.full || right)}</b></p>`;
+  else {
+    const [a, b] = val && q.type !== "choice" ? diff(val, right, q.type === "tiles" ? " " : "") : [esc(val), esc(right)];
+    body = `<dl class="cmp">${val ? `<dt>Твоє</dt><dd ${pol ? 'lang="pl"' : ""}>${a}</dd>` : ""}<dt>${val ? "Треба" : "Відповідь"}</dt><dd ${pol ? 'lang="pl"' : ""}>${b}</dd></dl>`;
+  }
+  const ex = it.kind === "word" && example(it);
+  body += (q.note && (res === "ok" || it.kind !== "word") ? `<p>${esc(q.note)}</p>` : "") + (ex ? `<p class="soft" lang="pl">${esc(ex[0])}</p>` : "");
+  const title = {ok: "Правильно", almost: q.type === "tiles" ? "Майже, інший порядок" : "Майже", no: val ? "Ще ні" : "Запам'ятай"}[res];
+  sheet(res, title, body, next, sayBtn(q.say || q.full || right) + (res === "ok" ? `<button class="link" id="easy" style="order:9">Легке, більше не питати</button>` : ""));
+  if (res === "ok") $("easy").onclick = () => { drop(it); next(); };
+}
+function drop(it) {
+  const had = sess.q.length; S.off[it.id] = [1, Date.now()]; save(); sess.q = sess.q.filter(x => x.it !== it); sess.done += had - sess.q.length;
+  toast(`Більше не питаю: ${it.pl || it.name}`, "Повернути", () => { S.off[it.id] = [0, Date.now()]; save(); });
+}
+let tt = 0;
+function toast(msg, act, fn) {
+  const T = $("toast"); clearTimeout(tt); T.innerHTML = `<span>${esc(msg)}</span><button>${act}</button>`; T.hidden = false;
+  T.lastChild.onclick = () => { T.hidden = true; fn(); }; tt = setTimeout(() => T.hidden = true, 7000);
 }
 // повтор помилки в тому самому завданні не підвищує рівень
 function settle(it, res, retry) {
-  if (!retry) { grade(S, it.id, res); save(); if (res !== "no") sess.right++; }
-  sess.q.shift();
+  if (!retry) { grade(S, it.id, res); save(); if (res === "ok") sess.right++; if (res === "almost") sess.almost++; }
+  const x = sess.q.shift();
   if (res === "no" && !sess.bad.includes(it)) sess.bad.push(it);
-  if (res === "no" && (retry || 0) < 2) sess.q.splice(Math.min(3, sess.q.length), 0, {it, retry: (retry || 0) + 1}); else sess.done++;
+  if (res === "no" && (retry || 0) < 2) sess.q.splice(Math.min(3, sess.q.length), 0, {it, w: x.w, retry: (retry || 0) + 1}); else sess.done++;
+  keep();
 }
 function voice(t) {
+  if (PHONE) return PHONE.canSay() ? () => PHONE.say(t) : null;
   const s = window.speechSynthesis, v = s?.getVoices().find(v => v.lang.startsWith("pl"));
   if (!v) return null;
   return () => { const u = new SpeechSynthesisUtterance(t); u.voice = v; u.lang = "pl-PL"; u.rate = .9; s.cancel(); s.speak(u); };
 }
-function answer(val, btn) {
-  if (locked) return;
-  const res = check(q, val), {it} = sess.q[0];
-  if (res === "synonym") { $("fb").innerHTML = `<div class="fb almost"><b>Це теж правильно</b><span>Але тут потрібне інше слово, на «${esc(q.answers[0][0])}». Спробуй ще раз.</span></div>`; $("ans").select(); return; }
-  locked = true;
-  settle(it, res, q.retry);
-  if (q.type === "choice") for (const b of $("body").children) { b.disabled = true; if (check(q, q.options[b.dataset.o]) === "ok") b.classList.add("ok"); else if (b === btn) b.classList.add("no"); }
-  else { $("body").querySelectorAll("button,input").forEach(b => b.disabled = true); }
-  const right = q.answers[0], title = {ok: "Правильно", almost: "Майже", no: "Правильна відповідь"}[res];
-  const show = q.word || q.say || (res === "ok" && q.type === "choice") ? "" : q.full || right;
-  const speak = voice(q.say || q.full || right);
-  $("fb").innerHTML = `<div class="fb ${res}"><b>${title}</b>${show ? `<span>${esc(show)}</span>` : ""}${res === "almost" ? `<span class="soft">Перевір ${q.type === "tiles" ? "порядок слів" : "літери та хвостики"}: ${esc(val)}</span>` : ""}${q.note ? `<span>${esc(q.note)}</span>` : ""}<div class="row" style="margin-top:8px"><button class="main" id="nx">Далі</button>${speak ? `<button class="ghost" id="say">Послухати</button>` : ""}<button class="ghost" id="easy">Вже знаю, не питати</button></div></div>`;
-  $("nx").onclick = next; $("nx").focus({preventScroll: true}); $("fb").scrollIntoView({block: "nearest"});
-  if (speak) $("say").onclick = speak;
-  $("easy").onclick = () => { const had = sess.q.length; S.off[it.id] = [1, Date.now()]; save(); sess.q = sess.q.filter(x => x.it !== it); if (sess.q.length < had) sess.done++; next(); };
+window.speechSynthesis?.getVoices();
+
+/* ---------- картки ---------- */
+const inDays = d => d <= 0 ? "сьогодні" : d === 1 ? "завтра" : `через ${pl3(d, "день", "дні", "днів")}`;
+function card2(x) {
+  const {it, retry} = x; q = null; locked = false;
+  const pl = variants(it.pl).join(" / "), flip = it.cog || (S.items[it.id]?.[0] || 0) >= 1, a = flip ? it.ua : pl, b = flip ? pl : it.ua, L = f => f ? 'lang="pl"' : "";
+  $("play").innerHTML = top(sess.done, sess.n) + `<div class="stage c">${PAPER}<button class="card" id="card"><span class="soft">Згадай ${flip ? "польське слово" : "переклад"}${after(it, retry)}</span><span class="q" ${fit(a)} ${L(!flip)}>${esc(a)}</span></button></div><div class="dock" id="dock"><button class="main" id="turn">Перевернути</button></div>`;
+  paper(170, 150);
+  $("quit").onclick = quit; $("turn").focus({preventScroll: true});
+  const go = r => { if (!locked) return; locked = false; settle(it, r, retry); next(); };
+  $("turn").onclick = $("card").onclick = () => {
+    if (locked) return; locked = true;
+    const ex = example(it), when = r => retry ? "" : `<small>${r === "no" ? "ще раз зараз" : inDays(nextIn(S, it.id, r))}</small>`;
+    $("card").outerHTML = `<div class="card" id="card" role="status"><span class="soft" ${L(!flip)}>${esc(a)}</span><span class="q" ${fit(b)} ${L(flip)}>${esc(b)}</span>${sayBtn(variants(it.pl)[0])}${ex ? `<span class="ex"><span lang="pl">${esc(ex[0])}</span><span class="soft">${esc(ex[1])}</span></span>` : ""}</div>`;
+    $("dock").innerHTML = `<div class="rate"><button class="ghost" data-r="no"><b>Не знаю</b>${when("no")}</button><button class="ghost" data-r="almost"><b>Важко</b>${when("almost")}</button><button class="main" data-r="ok"><b>Знаю</b>${when("ok")}</button></div><button class="link" id="easy">Легке, більше не питати</button>`;
+    $("easy").onclick = () => { drop(it); next(); };
+    $("dock").querySelector(".rate").onclick = e => { const r = e.target.closest("[data-r]")?.dataset.r; if (r) go(r); };
+    $("dock").querySelector("[data-r=ok]").focus({preventScroll: true});
+    swipe($("card"), go);
+  };
 }
+// картку можна кинути пальцем: ліворуч «не знаю», праворуч «знаю»
+function swipe(el, go) {
+  let x0 = null, y0 = 0, dx = 0, on = false, h = [];
+  const hot = r => $$("[data-r]").forEach(b => b.classList.toggle("hot", b.dataset.r === r));
+  el.onpointerdown = e => { if (x0 !== null || e.target.closest("button")) return; x0 = e.clientX; y0 = e.clientY; h = []; };
+  el.onpointermove = e => {
+    if (x0 === null) return; dx = e.clientX - x0;
+    if (!on) { if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(e.clientY - y0)) return; on = true; el.setPointerCapture(e.pointerId); }
+    h.push([e.timeStamp, e.clientX]); if (h.length > 5) h.shift();
+    el.style.transition = "none"; el.style.transform = `translateX(${dx}px) rotate(${dx / 28}deg)`; hot(dx > 80 ? "ok" : dx < -80 ? "no" : "");
+  };
+  const end = e => {
+    if (x0 === null) return; x0 = null; if (!on) return; on = false;
+    const [t, x] = h[0] || [0, 0], v = h.length > 1 ? (e.clientX - x) / Math.max(1, e.timeStamp - t) : 0, r = dx + v * 120;
+    if (e.type === "pointerup" && Math.abs(r) > 110 && r * dx > 0) return go(dx > 0 ? "ok" : "no");
+    el.style.transition = "transform .25s var(--out)"; el.style.transform = ""; hot("");
+  };
+  el.onpointerup = el.onpointercancel = end;
+}
+
+/* ---------- фінал ---------- */
+// зараховує завдання й розгортає папір; завдання того ж дня лягають шарами
+function reward(mode, text, extra = "", more = ["Ще раз", () => practice(mode, true)], was = win(mode)) {
+  const t = today(), l = layers(t), n = streak(), fresh_ = was.add, size = Math.round(Math.min(430, $("play").clientWidth * .96 || 370, innerHeight * .46));
+  sess = {};
+  $("play").className = ""; $("play").innerHTML = `<div></div><div class="stage fin"><div class="new" style="--s:${size}px" aria-hidden="true"><canvas id="fb"></canvas></div><h1 id="ask" tabindex="-1">${was.first ? n > 1 ? `${nDays(n)} поспіль` : "Витинанка готова" : fresh_ ? "Ще один шар" : "Готово"}</h1><p>${text}</p>${extra}</div>
+    <div class="dock"><div class="two"><button class="ghost" id="more">${more[0]}</button><button class="main" id="back">${fresh_ ? "На стіну" : "Готово"}</button></div></div>`;
+  scrollTo(0, 0); $("ask").focus({preventScroll: true}); $("more").onclick = more[1]; $("back").onclick = quit;
+  const c = $("fb"), t0 = performance.now(), step = now => { const x = Math.min(1, Math.max(0, now - t0 - 250) / 1000); if (!c.isConnected) return; VYT.full(c, size, l, 1 - (1 - x) ** 3); if (x < 1) requestAnimationFrame(step); };
+  if (fresh_ && !calm.matches) { VYT.full(c, size, l, 0); requestAnimationFrame(step); } else VYT.full(c, size, l);
+  push(); widgetSoon();
+}
+function win(mode) { const l = S.log[today()] || [], r = {first: !l.length, add: !l.includes(mode) && l.length < 3}; log(mode); return r; }
 function finish() {
-  const {bad, mode} = sess; log(mode);
-  $("play").innerHTML = `<h1>${sess.right} з ${sess.n} з першого разу</h1>${bad.length ? `<p>Це апка скоро покаже знову, вже в інших завданнях:</p><table>${bad.map(i => `<tr><td><b>${esc(i.pl || i.name)}</b></td><td style="width:50%;text-align:start">${esc(i.ua || "")}</td></tr>`).join("")}</table>` : "<p>Без жодної помилки.</p>"}<div class="row"><button class="main" id="back">Готово</button><button class="ghost" id="more">Ще таке саме, з іншими словами</button></div>`;
-  $("more").onclick = () => practice(mode); $("back").onclick = quit; push();
+  const {bad, mode, right, almost, n} = sess; write(TASK, null);
+  const row = i => `<div class="li"><b lang="pl">${esc(i.pl || i.name)}</b><span>${esc(i.ua || "")}</span></div>`;
+  reward(mode, bad.length || almost ? `З першого разу правильно ${right} з ${n}${almost ? `, майже: ${almost}` : ""}.` : "Без жодної помилки.",
+    bad.length ? `<div class="miss"><h3>Скоро повторимо</h3>${bad.slice(0, 3).map(row).join("")}${bad.length > 3 ? `<div id="rest5" hidden>${bad.slice(3).map(row).join("")}</div><button class="link" id="all">Показати ще ${bad.length - 3}</button>` : ""}</div>` : "");
+  if ($("all")) $("all").onclick = () => { $("rest5").hidden = false; $("all").remove(); };
 }
+
+/* ---------- пари ---------- */
 function pairs(p) {
   const set = [];
   for (const w of shuffle(p)) if (set.length < 6 && !set.some(x => similar(x, w))) set.push(w);
-  const L = shuffle(set), R = shuffle(set); let sel = null, left = set.length, miss = 0;
-  sess = {}; view("play");
-  $("play").innerHTML = `<div class="top"><button class="ghost" id="quit">Вийти</button></div><h2>Знайди пари</h2><div class="pairs">${L.map((w, i) => `<button class="opt" data-s="l" data-id="${esc(w.id)}">${esc(w.pl)}</button><button class="opt" data-s="r" data-id="${esc(R[i].id)}">${esc(R[i].ua)}</button>`).join("")}</div><div id="fb" role="status"></div>`;
-  $("quit").onclick = quit;
+  const L = shuffle(set), R = shuffle(set), missed = new Set(); let sel = null, left = set.length;
+  const n = set.length; enter({mode: "pairs", n, done: 0}); const bar = () => { $("play").querySelector(".top .soft").textContent = `Знайдено ${n - left} з ${n}`; sess.done = n - left; paper(); };
+  $("play").innerHTML = top(0, n) + `<div class="stage">${PAPER}<h1 id="ask" tabindex="-1">Знайди пари</h1></div><div class="dock"><div class="pairs">${L.map((w, i) => `<button class="opt" lang="pl" data-s="l" data-id="${esc(w.id)}">${esc(w.pl)}</button><button class="opt" data-s="r" data-id="${esc(R[i].id)}">${esc(R[i].ua)}</button>`).join("")}</div></div>`;
+  $("quit").onclick = quit; bar();
   $("play").querySelector(".pairs").onclick = e => {
     const b = e.target.closest(".opt"); if (!b || b.disabled) return;
-    $("play").querySelectorAll(".no").forEach(x => x.classList.remove("no"));
-    if (!sel || sel.dataset.s === b.dataset.s) { sel?.setAttribute("aria-pressed", false); sel = b; b.setAttribute("aria-pressed", true); return; }
+    $$(".pairs .no").forEach(x => x.classList.remove("no"));
+    if (!sel || sel.dataset.s === b.dataset.s) { sel?.setAttribute("aria-pressed", false); if (sel === b) return void (sel = null); sel = b; b.setAttribute("aria-pressed", true); return; }
     sel.setAttribute("aria-pressed", false);
-    if (sel.dataset.id === b.dataset.id) { for (const x of [sel, b]) { x.classList.add("ok"); x.disabled = true; } left--; } else { miss++; sel.classList.add("no"); b.classList.add("no"); }
+    if (sel.dataset.id === b.dataset.id) { for (const x of [sel, b]) { x.classList.add("ok"); x.disabled = true; } left--; bar(); if (!missed.has(b.dataset.id)) { grade(S, b.dataset.id, "ok"); save(); } }
+    else { missed.add(sel.dataset.id); missed.add(b.dataset.id); sel.classList.add("no"); b.classList.add("no"); }
     sel = null;
-    if (!left) { $("fb").innerHTML = `<div class="fb ok"><b>Усі пари знайдено</b><span>Промахів: ${miss}</span><div class="row" style="margin-top:8px"><button class="main" id="nx">Ще раз</button><button class="ghost" id="back">На головну</button></div></div>`; $("nx").onclick = () => practice("pairs"); $("back").onclick = quit; $("nx").focus(); }
+    if (!left) reward("pairs", missed.size ? `Усі пари знайдено, сплутано ${nWords(missed.size)}.` : "Усі пари знайдено без промахів.", "", ["Ще шість пар", () => practice("pairs")]);
   };
 }
-addEventListener("keydown", e => { if (!$("play").hidden && q?.type === "choice" && !locked && /^[1-4]$/.test(e.key)) $("body").children[e.key - 1]?.click(); });
+addEventListener("keydown", e => { if (/^[1-4]$/.test(e.key) && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && sess) $$("#play [data-o]")[e.key - 1]?.click(); });
 
-/* ---------- тексти ---------- */
+/* ---------- числа: спершу таблиця, потім вправи ---------- */
+function numbers() {
+  enter({mode: "num"}); keep();
+  const V = !!voice("a"), cell = n => `<td><${V ? `button data-say="${esc(card(n))}"` : "div"}><b>${n}</b><span lang="pl">${esc(card(n))}</span></${V ? "button" : "div"}></td>`;
+  $("play").innerHTML = top(0, 0, "Числа") + `<div class="stage up"><p>Ліворуч <b lang="pl">-naście</b>, це наше «-надцять». Праворуч <b lang="pl">-dzieści</b> і <b lang="pl">-dziesiąt</b>, це «-дцять» і «-десят». Прочитай рядки вголос.${V ? " Натисни на число, щоб послухати." : ""}</p>
+    <table class="nums"><thead><tr><th>11–19</th><th>Десятки</th></tr></thead><tbody>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<tr>${cell(10 + d)}${cell(d === 1 ? 10 : 10 * d)}</tr>`).join("")}</tbody></table>
+    <p class="soft">Ще: 100 <span lang="pl">sto</span>, 200 <span lang="pl">dwieście</span>, 300 <span lang="pl">trzysta</span>, 500 <span lang="pl">pięćset</span>, 25 <span lang="pl">dwadzieścia pięć</span>.</p>
+    <div><h3>Після числа слово змінюється</h3><div class="li"><b>1</b><span lang="pl">jeden kot, jedna książka</span></div><div class="li"><b>2, 3, 4</b><span lang="pl">dwa koty, trzy książki</span></div><div class="li"><b>5 і більше, 12–14</b><span lang="pl">pięć kotów, dwanaście książek</span></div><div class="li"><b>22, 23, 24</b><span lang="pl">dwadzieścia dwa koty</span></div></div></div>
+    <div class="dock"><button class="main" id="gonum">До вправ</button></div>`;
+  $("quit").onclick = quit; $("gonum").onclick = numTask;
+}
+
+/* ---------- читання: текст, питання по одному, слова ---------- */
+function markup(p, W) {
+  return p.split(/(\{[^}]+\})/).map(s => {
+    const m = s.match(/^\{([^|}]+)\|([^}]+)\}$/); if (m) return ITEMS.has("w:" + m[2]) ? `<button class="gl" data-w="${esc("w:" + m[2])}">${esc(m[1])}</button>` : esc(m[1]);
+    return esc(s).replace(/&#39;|&\w+;|[\p{L}]+/gu, w => { const it = w[0] !== "&" && textMap(w); return it ? `<button class="gl" data-w="${esc(it.id)}">${w}</button>` : w; });
+  }).join("");
+}
+function reading(x) {
+  enter({mode: "text", id: x.id}); keep();
+  const tapped = new Set(), F = $("play"), text = x.p.map(p => `<p>${markup(p)}</p>`).join("");
+  F.innerHTML = top(0, 3) + `<div class="stage up"><h1 lang="pl">${esc(x.t)}</h1><div class="read" lang="pl">${text}</div>${x.w ? `<details><summary>Слова до тексту</summary><p class="soft">${esc(x.w)}</p></details>` : ""}</div><div class="dock dark"><div class="w" id="tip" role="status"><span>Натисни на підкреслене слово, щоб побачити переклад.</span></div><button class="big" id="nx">До питань</button></div>`;
+  $("quit").onclick = quit;
+  const tips = r => r.onclick = e => {
+    const b = e.target.closest(".gl"); if (!b) return;
+    $$(".gl.on", F).forEach(i => i.classList.remove("on")); b.classList.add("on");
+    const it = ITEMS.get(b.dataset.w); tapped.add(it); $("tip").innerHTML = `<b lang="pl">${esc(it.pl)}</b><span>${esc(it.ua)}</span>`;
+  };
+  tips(F.querySelector(".read"));
+  let i = 0, bad = 0;
+  const step = () => {
+    if (i >= x.q.length) return done();
+    const [ask_, ...o] = x.q[i], right = o[0]; q = null; scrollTo(0, 0); sess.n = x.q.length * 2; sess.done = i;
+    F.innerHTML = top(1, 3) + `<div class="stage">${PAPER}<p class="soft">Питання ${i + 1} з ${x.q.length}</p><h1 class="q long" lang="pl" id="ask" tabindex="-1">${esc(ask_)}</h1><details><summary>Показати текст</summary><div class="read" lang="pl">${x.p.map(p => `<p>${esc(p.replace(/\{([^|}]+)\|[^}]+\}/g, "$1"))}</p>`).join("")}</div></details></div><div class="dock" id="dock"><div class="opts" lang="pl">${shuffle(o).map((v, k) => `<button class="opt" data-o="${k}">${esc(v)}</button>`).join("")}</div></div>`;
+    $("quit").onclick = quit; $("ask").focus({preventScroll: true}); paper();
+    F.querySelector("details").ontoggle = () => { delete $("paper").dataset.h; paper(); };
+    $("dock").onclick = e => {
+      const b = e.target.closest("[data-o]"); if (!b) return; const v = b.textContent, ok = v === right; if (!ok) bad++; i++; sess.done = i; paper();
+      sheet(ok ? "ok" : "no", ok ? "Правильно" : "Ще ні", ok ? `<p lang="pl"><b>${esc(right)}</b></p>` : `<dl class="cmp"><dt>Твоє</dt><dd lang="pl">${esc(v)}</dd><dt>Треба</dt><dd lang="pl">${esc(right)}</dd></dl>`, step);
+    };
+  };
+  const done = () => {
+    S.read[x.id] = [(S.read[x.id]?.[0] || 0) + 1, Date.now()]; log("text");
+    const W = textWords(x), first = shuffle([...tapped]).filter(i => active(S, i)).slice(0, 8), more = wordPick(S, W.filter(i => active(S, i) && !tapped.has(i)), 8 - first.length), l = shuffle([...first, ...more]);
+    base = .5; if (l.length) start(l, "text"); else quit();
+  };
+  $("nx").onclick = step;
+}
+
+/* ---------- опиши малюнок ---------- */
+const picLines = x => (typeof PICZ !== "undefined" && PICZ[x.id] || "").trim().split("\n").filter(Boolean).map(l => l.split("|"));
+function picture(x) {
+  enter({mode: "pic", id: x.id}); keep();
+  const F = $("play"), draft = "polska-pic-" + x.id, L = picLines(x); let done = false, dt = 0, was = null;
+  F.className = "pic";
+  F.innerHTML = top(0, 0, "Опиши малюнок") + `<button class="shot" id="shot" aria-label="Відкрити малюнок на весь екран"><img src="${esc(x.img)}" alt="Малюнок «${esc(x.t)}»"></button>
+    <div class="hints" id="hints" role="group" aria-label="Слова-підказки, натисни для перекладу">${x.hw.map(h => `<button data-pl="${esc(h.pl)}" data-ua="${esc(h.ua)}" aria-pressed="false" lang="pl">${esc(h.pl)}</button>`).join("")}</div>
+    <div class="seg" id="seg" role="tablist" hidden><button role="tab" id="tMine" aria-controls="mine">Мій опис</button><button role="tab" id="tEx" aria-controls="exs">Приклади</button></div>
+    <div class="pane" id="mine"><label for="desc" class="soft" id="dl">3–6 речень: хто там, що робить, яка погода</label><textarea id="desc" lang="pl" spellcheck="false" autocapitalize="sentences" placeholder="Na obrazku widzę…"></textarea><p class="soft" id="out" role="status" hidden></p></div>
+    <div class="exs" id="exs" hidden><button class="link" id="tr" aria-pressed="false">Показати весь переклад</button><ol id="zd">${L.map(([pl, ua]) => `<li><button aria-expanded="false"><span lang="pl">${esc(pl)}</span><small hidden>${esc(ua || "")}</small></button></li>`).join("")}</ol></div>
+    <div class="dock"><button class="main" id="chk">Порівняти з прикладами</button><div class="two" id="end" hidden><button class="ghost" id="copy">Скопіювати опис</button><button class="main" id="fin">Готово</button></div></div>`;
+  const D = $("desc"); D.value = read(draft) || S.desc[x.id]?.[0] || "";
+  const mark = () => $$("#hints button").forEach(s => s.classList.toggle("used", usedHint(D.value, s.dataset.pl)));
+  const keepText = () => { clearTimeout(dt); const v = D.value.trim(); if (!v || v === S.desc[x.id]?.[0]) return void write(draft, null); if (done) { S.desc[x.id] = [v, Date.now()]; save(); write(draft, null); } else write(draft, D.value); };
+  D.oninput = () => { mark(); clearTimeout(dt); dt = setTimeout(keepText, 300); }; mark(); stopKeep = () => { keepText(); stopKeep = () => {}; };
+  $("quit").onclick = quit;
+  $("shot").onclick = () => { const Z = $("zoom"); Z.innerHTML = `<button aria-label="Закрити малюнок"><img src="${esc(x.img)}" alt=""></button>`; Z.firstChild.onclick = () => Z.close(); Z.showModal(); };
+  $("hints").onclick = e => { const b = e.target.closest("button"); if (!b) return; const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", on); b.textContent = on ? `${b.dataset.pl} – ${b.dataset.ua}` : b.dataset.pl; };
+  $("zd").onclick = e => { const b = e.target.closest("button"); if (b) { const s = b.querySelector("small"); s.hidden = !s.hidden; b.setAttribute("aria-expanded", !s.hidden); } };
+  $("tr").onclick = () => { const on = $("tr").getAttribute("aria-pressed") !== "true"; $("tr").setAttribute("aria-pressed", on); $("tr").textContent = on ? "Сховати переклад" : "Показати весь переклад"; $$("#zd button").forEach(b => { b.querySelector("small").hidden = !on; b.setAttribute("aria-expanded", on); }); };
+  const tab = ex => { $("mine").hidden = ex; $("exs").hidden = !ex; $("hints").hidden = ex; F.className = ex ? "pic ex" : "pic"; $("tMine").setAttribute("aria-selected", !ex); $("tEx").setAttribute("aria-selected", ex); keepText(); };
+  $("tMine").onclick = () => tab(false); $("tEx").onclick = () => tab(true);
+  $("chk").onclick = () => {
+    if (D.value.trim().split(/\s+/).length < 4) { $("out").hidden = false; $("out").textContent = "Напиши хоча б одне-два речення."; D.focus(); return; }
+    done = true; keepText(); if (!S.desc[x.id]) S.desc[x.id] = [D.value.trim(), Date.now()];
+    S.pics[x.id] = [(S.pics[x.id]?.[0] || 0) + 1, Date.now()]; was = win("pic"); write(TASK, null); sess = {}; write(draft, null);
+    $("out").hidden = true; $("dl").textContent = "Збережено. Можна виправляти далі."; $("chk").hidden = true; $("end").hidden = $("seg").hidden = false; tab(true); $("tEx").focus({preventScroll: true});
+  };
+  $("copy").onclick = async () => { const t = `${x.t}\n${D.value.trim()}`; try { await navigator.clipboard.writeText(t); } catch { tab(false); D.select(); document.execCommand("copy"); } $("copy").textContent = "Скопійовано"; };
+  $("fin").onclick = () => { stopKeep(); reward("pic", `Опис малюнка «${esc(x.t)}» збережено.`, "", ["Ще малюнок", () => practice("pic", true)], was); };
+}
+
+/* ---------- тексти й малюнки ---------- */
 function texts() {
-  $("pics").innerHTML = PICL.map(x => `<button data-p="${x.id}"><span lang="pl">${esc(x.t)}</span><span class="soft">${S.desc[x.id] ? "є твій опис" : "новий"}</span></button>`).join("");
-  $("texts").innerHTML = ALLTEXTS.map(x => `<button data-t="${x.id}"><span lang="pl">${x.t}</span><span class="soft">${S.read[x.id] ? "прочитано" : "новий"}</span></button>`).join(""); }
-$("texts").onclick = e => { const b = e.target.closest("[data-t]"); if (b) reading(ALLTEXTS.find(x => x.id === b.dataset.t)); };
+  $("tList").innerHTML = ALLTEXTS.map(x => `<button data-t="${x.id}"><span lang="pl">${esc(x.t)}</span>${S.read[x.id] ? `<span role="img" aria-label="прочитано">${icon("ok")}</span>` : ""}</button>`).join("");
+  if ($("pics").children.length !== PICL.length) $("pics").innerHTML = PICL.map(x => `<button data-p="${x.id}"><img src="${esc(x.img)}" alt="${esc(x.t)}" loading="lazy" decoding="async"></button>`).join("");
+  $$("#pics button").forEach(b => { b.querySelector("svg")?.remove(); if (S.desc[b.dataset.p]) b.insertAdjacentHTML("beforeend", icon("ok")); b.setAttribute("aria-label", b.firstChild.alt + (S.desc[b.dataset.p] ? ", є твій опис" : "")); });
+}
+$("tList").onclick = e => { const b = e.target.closest("[data-t]"); if (b) reading(ALLTEXTS.find(x => x.id === b.dataset.t)); };
 $("pics").onclick = e => { const b = e.target.closest("[data-p]"); if (b) picture(PICL.find(x => x.id === b.dataset.p)); };
 
 /* ---------- слова ---------- */
+let sorted = null, filt = "all", list = [], shown = 0, openId = "";
+const FILT = {all: ["Усі", i => i.kind === "word"], learn: ["Вчу", i => i.kind === "word" && active(S, i) && S.items[i.id] && S.items[i.id][0] < SOLID], solid: ["Закріплено", i => i.kind === "word" && S.items[i.id]?.[0] >= SOLID], off: ["Вимкнені", i => i.kind === "word" ? !active(S, i) : !!S.off[i.id]?.[0]], own: ["Мої", i => i.own]};
+const nm = i => i.pl || i.name;
 function words() {
-  const f = norm($("find").value), ff = fold(f), W = [...ITEMS.values()].filter(i => i.kind === "word" && (!f || fold(i.pl).includes(ff) || norm(i.ua).includes(f)));
-  W.sort((a, b) => a.pl.localeCompare(b.pl, "pl"));
-  $("words").innerHTML = W.length ? `<table>${W.map(i => { const on = active(S, i); return `<tr class="${on ? "" : "dim"}"><td><b lang="pl">${esc(i.pl)}</b></td><td>${esc(i.ua)}</td><td><button class="ghost" data-id="${esc(i.id)}">${i.own ? "Видалити" : on ? "Вимкнути" : "Повернути"}</button></td></tr>`; }).join("")}</table>` : `<p style="margin-top:20px">Нічого не знайдено. Це слово можна додати вище.</p>`;
+  if (!sorted) { const C = new Intl.Collator("pl"); sorted = [...ITEMS.values()].sort((a, b) => C.compare(nm(a).replace(/^[^\p{L}]+/u, ""), nm(b).replace(/^[^\p{L}]+/u, ""))); }
+  const f = norm($("find").value), ff = fold(f);
+  $("chips").innerHTML = Object.entries(FILT).map(([k, [n, t]]) => [k, n, sorted.filter(t).length]).filter(([k, , c]) => c || k === "all" || k === filt).map(([k, n, c]) => `<button data-f="${k}" aria-pressed="${k === filt}">${n} ${c}</button>`).join("");
+  list = sorted.filter(i => FILT[filt][1](i) && (!f || fold(nm(i)).includes(ff) || norm(i.ua || "").includes(f))); shown = 0;
+  $("wList").innerHTML = list.length ? "" : `<p style="margin-top:20px">${f ? "Нічого не знайдено. Слово можна додати кнопкою вгорі." : "Тут поки порожньо."}</p>`; moreWords();
 }
-$("words").onclick = e => {
-  const id = e.target.dataset.id; if (!id) return;
-  const it = ITEMS.get(id), y = scrollY;
-  if (it.own) { S.own[it.pl] = ["", Date.now()]; syncOwn(); $("addMsg").textContent = `Видалено: ${it.pl}`; } else S.off[id] = [active(S, it) ? 1 : 0, Date.now()];
-  save(); words(); scrollTo(0, y); [...$("words").querySelectorAll("[data-id]")].find(b => b.dataset.id === id)?.focus({preventScroll: true});
-};
+const letter = i => (nm(i).match(/\p{L}/u)?.[0] || "").toLocaleUpperCase("pl");
+function moreWords() {
+  if (shown >= list.length) return;
+  const f = $("find").value.trim(); let h = "";
+  for (const i of list.slice(shown, shown + 60)) {
+    const n = list.indexOf(i, shown > 0 ? shown - 1 : 0), L = letter(i), on = active(S, i), b = S.items[i.id]?.[0] || 0;
+    if (!f && (n === 0 || letter(list[n - 1]) !== L)) h += `<h3>${L}</h3>`;
+    h += `<button class="w1 ${on ? "" : "dim"}" data-id="${esc(i.id)}" aria-expanded="false"><span><b lang="${i.kind === "sent" ? "uk" : "pl"}">${esc(nm(i))}</b>${esc(i.ua || (i.kind === "sent" ? "речення" : "граматика"))}</span>${on ? `<span class="lv" role="img" aria-label="рівень ${Math.min(4, b)} з 4">${[1, 2, 3, 4].map(k => `<i class="${b >= k ? "f" : ""}"></i>`).join("")}</span>` : "<span>вимкнено</span>"}</button>`;
+  }
+  shown += 60; $("wList").insertAdjacentHTML("beforeend", h);
+  if ("IntersectionObserver" in window) { io.unobserve($("tail")); io.observe($("tail")); }
+}
+const io = "IntersectionObserver" in window && new IntersectionObserver(e => { if (e[0].isIntersecting && !$("wordsV").hidden) moreWords(); }, {rootMargin: "800px"});
+function openWord(b) {
+  const was = b.getAttribute("aria-expanded") === "true"; $$("#wList .w2").forEach(x => x.remove()); $$("#wList [aria-expanded=true]").forEach(x => x.setAttribute("aria-expanded", false));
+  if (was) return;
+  const i = ITEMS.get(b.dataset.id), s = S.items[i.id], on = active(S, i), ex = example(i), d = s ? s[1] - today() : 0;
+  b.setAttribute("aria-expanded", true);
+  b.insertAdjacentHTML("afterend", `<div class="w2">${ex ? `<p><span lang="pl">${esc(ex[0])}</span><br><span class="soft">${esc(ex[1])}</span></p>` : ""}<p class="soft">${!on ? "Апка це не питає." : !s ? "Ще не траплялося." : d > 0 ? `Повторимо ${inDays(d)}.` : "Пора повторити."}</p><div class="row">${i.kind === "word" && voice("a") ? `<button class="say" id="wsay">${icon("say")}Послухати</button>` : ""}<button class="link" id="wact">${i.own ? "Видалити" : on ? "Більше не питати" : "Повернути"}</button></div></div>`);
+  if ($("wsay")) $("wsay").onclick = () => voice(variants(i.pl)[0])();
+  $("wact").onclick = () => {
+    const n = shown, y = scrollY, back = i.own ? () => { S.own[i.pl] = [i.ua, Date.now()]; } : () => { S.off[i.id] = [on ? 0 : 1, Date.now()]; };
+    if (i.own) S.own[i.pl] = ["", Date.now()]; else S.off[i.id] = [on ? 1 : 0, Date.now()];
+    const redraw = () => { syncOwn(); save(); words(); while (shown < n && shown < list.length) moreWords(); scrollTo(0, y); };
+    redraw(); toast(i.own ? `Видалено: ${i.pl}` : on ? `Більше не питаю: ${nm(i)}` : `Знову питаю: ${nm(i)}`, "Скасувати", () => { back(); redraw(); });
+    $$("#wList .w1").find(x => x.dataset.id === i.id)?.focus({preventScroll: true});
+  };
+}
+$("wList").onclick = e => { const b = e.target.closest(".w1"); if (b) openWord(b); };
+$("chips").onclick = e => { const b = e.target.closest("[data-f]"); if (b) { filt = b.dataset.f; words(); scrollTo(0, 0); $("chips").querySelector("[aria-pressed=true]").focus({preventScroll: true}); } };
 $("find").oninput = words;
+$("addB").onclick = () => { const on = $("addF").hidden; $("addF").hidden = !on; $("addB").setAttribute("aria-expanded", on); $("addB").textContent = on ? "Закрити" : "Додати"; $("addMsg").textContent = ""; if (on) $("addPl").focus(); };
 $("addF").onsubmit = e => {
   e.preventDefault();
   const pl = $("addPl").value.trim(), ua = $("addUa").value.trim(), M = $("addMsg");
   if (!pl || !ua) return void (M.textContent = "Заповни обидва поля: слово і переклад.");
-  if ([...ITEMS.values()].some(i => i.kind === "word" && norm(i.pl) === norm(pl))) return void (M.textContent = `Слово «${pl}» уже є в списку.`);
-  S.own[pl] = [ua, Date.now()]; syncOwn(); save(); $("addPl").value = $("addUa").value = ""; M.textContent = `Додано: ${pl} — ${ua}`; words(); $("addPl").focus();
+  const old = [...ITEMS.values()].find(i => i.kind === "word" && norm(i.pl) === norm(pl));
+  if (old) return void (M.textContent = active(S, old) ? `Слово «${pl}» уже є в списку.` : `Слово «${pl}» є в списку, але вимкнене. Його можна повернути у «Вимкнені».`);
+  S.own[pl] = [ua, Date.now()]; if (S.off["c:" + pl]) S.off["c:" + pl] = [0, Date.now()];
+  syncOwn(); save(); $("addPl").value = $("addUa").value = ""; M.textContent = `Додано: ${pl} – ${ua}`; words(); $("addPl").focus();
 };
 
-/* ---------- копія прогресу ---------- */
+/* ---------- прогрес ---------- */
+let months = 2;
+function progress() {
+  const t = today(), W = words_(), solid = W.filter(i => S.items[i.id]?.[0] >= SOLID).length, seen = W.filter(i => S.items[i.id]).length, n = streak(), all = allDays();
+  $("pHead").textContent = n > 1 ? `${nDays(n)} поспіль` : "Стіна витинанок";
+  $("pSub").textContent = !all.length ? "Закінчи завдання, і тут з'явиться перша." : `Усього ${pl3(all.length, "витинанка", "витинанки", "витинанок")}, найдовше поспіль ${nDays(best())}. Кілька завдань за день лягають шарами.`;
+  const now = new Date(t * DAY), first = all.length ? new Date(all[0] * DAY) : now, span = (now.getUTCFullYear() - first.getUTCFullYear()) * 12 + now.getUTCMonth() - first.getUTCMonth() + 1;
+  $("cal").innerHTML = [...Array(Math.min(months, span))].map((_, k) => {
+    const a = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - k, 1) / DAY, z = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - k + 1, 1) / DAY, name = new Date(a * DAY).toLocaleDateString("uk", {month: "long", year: "numeric", timeZone: "UTC"}).replace(" р.", "");
+    return `<div class="mon"><h3>${big(name)}</h3><div class="cal">${["пн", "вт", "ср", "чт", "пт", "сб", "нд"].map(d => `<span aria-hidden="true">${d}</span>`).join("")}${"<b></b>".repeat((a + 3) % 7)}${[...Array(z - a)].map((_, i) => { const d = a + i, c = done_(d); return `<i role="img" ${c ? `data-d="${d}"` : ""} class="${c ? "on" : ""} ${d === t ? "now" : ""}" aria-label="${new Date(d * DAY).toLocaleDateString("uk", {day: "numeric", month: "long", timeZone: "UTC"})}${c ? `, завдань: ${c}` : ""}">${c ? "" : i + 1}</i>`; }).join("")}</div></div>`;
+  }).join("");
+  const s = Math.floor(($("cal").clientWidth || 340) / 7 - 4); $$("[data-d]", $("cal")).forEach(e => e.append(VYT.full(cnv(), s, layers(+e.dataset.d))));
+  $("older").hidden = span <= months; $("older").onclick = () => { months += 3; progress(); };
+  $("wHead").textContent = `${nWords(solid)} закріплено`;
+  const P = [["s1", "Закріплено", solid], ["s2", "Вчу", seen - solid], ["s3", "Ще попереду", W.length - seen]];
+  $("stack").innerHTML = P.filter(p => p[2]).map(([c, , n]) => `<i class="${c}" style="flex:${n}"></i>`).join("");
+  $("leg").innerHTML = P.map(([c, l, n]) => `<li><i class="${c}"></i>${l}<b>${n}</b></li>`).join("") + `<li style="margin-top:6px">Пора повторити<b>${dueWords(S).length}</b></li>`;
+  if (PHONE) phoneUi(); else { $("at").value = read("polska-time") || "19:00"; remind(); }
+  $("per").value = per(); $("store").textContent = where; backupHint();
+}
+/* нагадування живе в календарі телефона: апці для цього не треба ні сервера, ні дозволів */
+function remind() {
+  const [h, m] = ($("at").value || "19:00").split(":").map(Number), d = new Date(), p = n => String(n).padStart(2, "0"); d.setHours(h, m, 0, 0); if (d < Date.now()) d.setDate(d.getDate() + 1);
+  const f = d => `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}T${p(d.getHours())}${p(d.getMinutes())}00`, a = f(d), b = f(new Date(+d + 9e5)), url = location.origin + location.pathname, title = "Польська: витинанка на сьогодні";
+  $("gcal").href = "https://calendar.google.com/calendar/render?" + new URLSearchParams({action: "TEMPLATE", text: title, dates: `${a}/${b}`, ctz: Intl.DateTimeFormat().resolvedOptions().timeZone, recur: "RRULE:FREQ=DAILY", details: url});
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//polska//UK", "BEGIN:VEVENT", "UID:polska-shchodnia", `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, "")}`, `DTSTART:${a}`, `DTEND:${b}`, "RRULE:FREQ=DAILY", `SUMMARY:${title}`, `DESCRIPTION:${url}`, "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${title}`, "TRIGGER:PT0S", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
+}
+$("at").onchange = () => { write("polska-time", $("at").value); remind(); };
+function file(text, name, type) { if (PHONE) return PHONE.file(name, type, text); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+$("ics").onclick = () => file(remind(), "polska-nahaduvannia.ics", "text/calendar");
+$("per").onchange = e => { S.perDay = [+e.target.value, Date.now()]; save(); };
 $("exp").onclick = () => {
-  const d = new Date().toISOString().slice(0, 10), a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], {type: "application/json"})); a.download = `polska-progres-${d}.json`;
-  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  try { localStorage.setItem("polska-backup", Date.now()); } catch {}
-  $("bk").textContent = `Копію збережено у файл polska-progres-${d}.json (папка «Завантаження»).`;
+  const d = new Date().toISOString().slice(0, 10); file(JSON.stringify(S), `polska-progres-${d}.json`, "application/json");
+  if (PHONE) return; // чекаємо, куди людина збереже
+  write("polska-backup", Date.now()); $("bk").textContent = `Копія у файлі polska-progres-${d}.json, папка «Завантаження».`;
 };
+$("imp").previousElementSibling.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("imp").click(); } };
 $("imp").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  try { const d = JSON.parse(await f.text()); if (!d || typeof d.items !== "object") throw 0; S = merge(S, d); syncOwn(); save(); home(); $("bk").textContent = "Прогрес відновлено з файлу й об'єднано з тим, що вже був."; }
-  catch { $("bk").textContent = "Це не файл з копією прогресу цієї апки. Вибери файл polska-progres-….json."; }
+  const c = clean(parse(await f.text().catch(() => ""))), n = Object.keys(c.items).length + Object.keys(c.own).length + Object.keys(c.desc).length + Object.keys(c.log).length;
+  if (!n) return void ($("bk").textContent = "У цьому файлі немає прогресу. Вибери файл polska-progres-….json.");
+  S = merge(S, c); syncOwn(); save(); progress(); $("bk").textContent = `Прогрес відновлено: ${nWords(Object.keys(c.items).length)} з файлу. Те, що вже було тут, лишилося.`;
 };
 function backupHint() {
-  let t = 0; try { t = +localStorage.getItem("polska-backup") || 0; } catch {}
-  const days = Math.floor((Date.now() - t) / 864e5), any = Object.keys(S.items).length > 20;
-  $("bk").textContent = !any ? "" : !t ? "Копії ще не було. Варто зберегти." : days >= 14 ? `Остання копія ${days} дн. тому. Варто зберегти нову.` : `Остання копія: ${days ? days + " дн. тому" : "сьогодні"}.`;
+  const t = +read("polska-backup") || 0, days = Math.floor((Date.now() - t) / DAY), any = Object.keys(S.items).length > 20;
+  $("bk").textContent = !any ? "" : !t ? "Копії ще не було." : days ? `Остання копія ${pl3(days, "день", "дні", "днів")} тому.` : "Остання копія сьогодні.";
 }
 navigator.storage?.persist?.().catch(() => {});
 
-/* ---------- витинанка ---------- */
-{ const ring = (n, r, w, l, c, off = 0) => [...Array(n)].map((_, i) => `<path transform="rotate(${(i + off) * 360 / n}) translate(0 ${-r})" fill="${c}" d="M0 ${l * .5}C${-w} ${l * .2} ${-w} ${-l * .45} ${-w * .35} ${-l * .5}Q0 ${-l * .36} ${w * .35} ${-l * .5}C${w} ${-l * .45} ${w} ${l * .2} 0 ${l * .5}Z"/>`).join("");
-  const dots = (n, r, s, c, off = 0) => [...Array(n)].map((_, i) => { const a = (i + off) * 2 * Math.PI / n; return `<circle cx="${r * Math.sin(a)}" cy="${-r * Math.cos(a)}" r="${s}" fill="${c}"/>`; }).join("");
-  $("cut").innerHTML = `<circle r="192" fill="#1c0b12"/>` + dots(32, 190, 11, "#1c0b12") + dots(32, 188, 4, "#fff") + ring(16, 142, 27, 74, "#138a4b") + ring(16, 146, 13, 46, "#8fd14f") + ring(16, 128, 19, 56, "#ffc629", .5) + ring(8, 98, 44, 88, "#fff") + ring(8, 98, 33, 70, "#ef2f6b") + ring(8, 94, 18, 46, "#ffd0dd") + ring(8, 78, 20, 60, "#1f6fd6", .5) + ring(8, 74, 9, 36, "#9fd0ff", .5) + `<circle r="50" fill="#fff"/>` + ring(12, 34, 12, 32, "#ff7a1a") + `<circle r="22" fill="#1c0b12"/>` + dots(8, 14, 3.5, "#ffc629") + `<circle r="6" fill="#ef2f6b"/>`; }
+/* ---------- застосунок для Android: сповіщення й віджет ---------- */
+function phoneUi() {
+  const s = phone(), off = s.time && !s.allowed; $("remP").hidden = false; $("remW").hidden = true; $("pinB").hidden = !s.pin; $("why").textContent = "якщо зміниш телефон або видалиш застосунок";
+  if (s.time) $("at2").value = s.time;
+  $("remT").textContent = off || s.denied ? "Телефон не показує сповіщення від цього застосунку. Дозволь їх у налаштуваннях." : s.time ? `Щодня о ${s.time}, якщо завдання ще не зроблено.` : "Раз на день, якщо завдання ще не зроблено.";
+  $("rem").textContent = off || s.denied ? "Налаштування" : s.time ? "Вимкнути" : "Увімкнути";
+}
+$("rem").onclick = () => { const s = phone(); if ((s.time && !s.allowed) || s.denied) PHONE.settings(); else PHONE.remind(s.time ? "" : $("at2").value || "19:00"); phoneUi(); };
+$("at2").onchange = () => { if (phone().time) PHONE.remind($("at2").value || "19:00"); phoneUi(); };
+$("pin").onclick = () => PHONE.pin();
+// телефон кличе ці дві, коли людина відповіла на його запит
+window.phoneBack = () => { if (!$("progV").hidden) phoneUi(); };
+window.phoneSaved = ok => { if (ok) { write("polska-backup", Date.now()); backupHint(); } else $("bk").textContent = "Копію не збережено."; };
+
+/* віджет малюємо наперед: на сьогодні, на завтра і на пізніше, бо телефон міняє його без апки */
+const INKS = {"--c0": "#cb0a26", "--c1": "#ef4a12", "--c2": "#8a0f2e", "--c3": "#fff"}, ink = ([seed, c]) => [seed, INKS[c]];
+function plates() {
+  const t = today(), T = lastTask(), n = streak(), k = suggest(S), m = T ? T.mode : k, row = n > 1 ? `${nDays(n)} поспіль` : "", note = x => big(x === "text" ? `«${pickText(S).t}»` : INFO[x][2]) + ".";
+  const later = d => ({title: INFO[k][0], note: note(k), sub: "Папір складено", art: ["fold", ink(look(d, 0)), 0]});
+  return [done_(t) ? {title: row || "Витинанка готова", note: "", sub: "Сьогодні зроблено", done: 1, art: ["full", layers(t).map(ink)]} : {title: INFO[m][0], note: note(m), sub: row || "Папір складено", art: ["fold", ink(look(t, slot(m))), T ? cutsOf(T) : 0]},
+    {...later(t + 1), ...(done_(t) && row ? {sub: row} : {})}, later(t + 2)];
+}
+function plate(p, wide) {
+  const c = cnv(), g = c.getContext("2d"), W = c.width = wide ? 960 : 480, H = c.height = 480, a = cnv(), tw = wide ? 456 : 440;
+  // назва у два рядки, якщо в один не влазить
+  const words = p.title.split(" "), font = s => g.font = `400 ${s}px "Dela Gothic One",sans-serif`; let size = wide ? 62 : 46, rows;
+  for (; size > 26; size -= 2) {
+    font(size); const w = s => g.measureText(s).width; rows = [p.title];
+    if (w(p.title) > tw) rows = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")]).sort((x, y) => Math.max(...x.map(w)) - Math.max(...y.map(w)))[0] || rows;
+    if (Math.max(...rows.map(w)) <= tw) break;
+  }
+  const sub = wide ? 38 : 32, th = rows.length * size * 1.12 + sub * 1.35, box = wide ? 440 : H - 36 - th - 14;
+  if (p.art[0] === "full") VYT.full(a, box / dprs(), p.art[1]); else VYT.fold(a, box / dprs(), ...p.art[1], p.art[2]);
+  const ah = box, aw = a.width / a.height * ah; g.shadowColor = "rgba(53,0,12,.33)"; g.shadowBlur = 8; g.shadowOffsetY = 6;
+  g.drawImage(a, (wide ? 240 : W / 2) - aw / 2, wide ? 20 : 18, aw, ah); g.shadowColor = "transparent";
+  g.fillStyle = "#35000c"; g.textAlign = wide ? "left" : "center"; g.textBaseline = "alphabetic"; const x = wide ? 484 : W / 2; let y = (wide ? (H - th) / 2 : H - 18 - th) + size * .86;
+  font(size); for (const r of rows) { g.fillText(r, x, y); y += size * 1.12; }
+  g.font = `500 ${sub}px Onest,sans-serif`; g.fillText(p.sub, x, y - size * .86 + sub + 6); return c;
+}
+const dprs = () => Math.min(3, window.devicePixelRatio || 1);
+let wKey = "", wT = 0;
+async function widget() {
+  const p = plates(), key = JSON.stringify([today(), p]); if (!PHONE || key === wKey) return; wKey = key;
+  const all = p.map(x => x.title + x.sub).join(""); await Promise.all([document.fonts.load('400 40px "Dela Gothic One"', all), document.fonts.load("500 40px Onest", all)]).catch(() => {});
+  PHONE.widget(JSON.stringify({day: today(), states: p.map(x => ({title: x.title, sub: x.sub, note: x.note, done: !!x.done, s: plate(x, false).toDataURL(), w: plate(x, true).toDataURL()}))}));
+}
+const widgetSoon = () => { if (PHONE) { clearTimeout(wT); wT = setTimeout(widget, 500); } };
 
 /* ---------- навігація ---------- */
+const VIEWS = {home: "#start", textsV: "#texts", wordsV: "#words", progV: "#progress"};
+function view(id) {
+  for (const v of [...Object.keys(VIEWS), "play"]) $(v).hidden = v !== id; $("nav").hidden = id === "play"; document.body.dataset.v = id; scrollTo(0, 0);
+  document.querySelector("meta[name=theme-color]").content = getComputedStyle(document.body).backgroundColor;
+  if (PHONE) PHONE.bar(...getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(Number));
+}
 function route() {
   if (sess) return;
-  const h = {"#texts": "textsV", "#words": "wordsV"}[location.hash] || "home", same = !$(h).hidden, y = scrollY;
+  const h = Object.keys(VIEWS).find(k => VIEWS[k] === location.hash) || "home", same = !$(h).hidden, y = scrollY;
   view(h); if (same) scrollTo(0, y);
-  document.querySelectorAll("nav a").forEach(a => a.toggleAttribute("aria-current", a.hash === ({textsV: "#texts", wordsV: "#words"}[h] || "#start")));
-  h === "wordsV" ? words() : h === "textsV" ? texts() : h === "home" && home();
+  $$("nav a").forEach(a => a.hash === VIEWS[h] ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  ({home, textsV: texts, wordsV: words, progV: progress})[h]();
 }
-addEventListener("hashchange", () => { sess = null; route(); });
-addEventListener("visibilitychange", () => document.hidden && push());
+addEventListener("visibilitychange", () => { if (document.hidden) { stopKeepSoft(); push(); if (PHONE) widget(); } else if (!sess && $("wordsV").hidden) { pull(); route(); } });
+const stopKeepSoft = () => { const f = stopKeep; f(); stopKeep = f; };
+// iOS не зменшує сторінку під клавіатуру, тому беремо видиму висоту
+{ const vv = window.visualViewport; vv?.addEventListener("resize", () => { const kb = innerHeight - vv.height > 120; document.documentElement.style.setProperty("--vh", kb ? vv.height + "px" : "100dvh"); if (kb && sess) scrollTo(0, 0); }); }
+
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({pl: $("addPl").value, ua: $("addUa").value, find: $("find").value, sess: sess?.q && {q: sess.q.map(x => [x.it.id, x.retry]), n: sess.n, done: sess.done, right: sess.right, bad: sess.bad.map(i => i.id), mode: sess.mode}}));
+hot?.snapshot?.(() => ({pl: $("addPl").value, ua: $("addUa").value, find: $("find").value, play: !!sess?.mode, task: read(TASK)}));
 const boot = d => {
-  syncOwn(); route();
+  started = true; syncOwn();
   $("addPl").value = d?.pl || ""; $("addUa").value = d?.ua || ""; $("find").value = d?.find || "";
-  if (d?.sess) { sess = {...d.sess, q: d.sess.q.map(([id, retry]) => ({it: ITEMS.get(id), retry})).filter(x => x.it), bad: d.sess.bad.map(i => ITEMS.get(i)).filter(Boolean)}; view("play"); next(); }
-  else route();
-  if (window.claude?.use) connect(); else $("store").textContent = "Прогрес зберігається лише в цьому браузері.";
+  if (d?.task && !read(TASK)) write(TASK, d.task);
+  const t = lastTask(); route();
+  if (t && (inPlay() || d?.play)) resume(t); else if (inPlay()) history.replaceState(null, "");
+  if (PHONE) PHONE.ready(); else if (window.claude?.use) connect(); else if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 };
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
 }

@@ -45,7 +45,9 @@ if (typeof PICS !== "undefined") {
 // чи вжито підказку в тексті: шукаємо основу кожного слова, бо слова змінюються за відмінками
 const stem = w => fold(w).slice(0, Math.max(3, Math.min(5, fold(w).length - 2)));
 const usedHint = (text, pl) => { const t = " " + fold(text).replace(/[^a-z' ]/g, " ") + " "; return pl.split(" ").filter(w => w.length > 2).every(w => t.includes(" " + stem(w))); };
-const similar = (a, b) => (a.group && a.group === b.group) || a.gl.some(g => b.gl.includes(g));
+// слова з однаковим значенням, хоча переклад записано по-різному
+const SYN = [["mikrofalówka", "kuchenka mikrofalowa"], ["od razu", "natychmiast"], ["Po prawej stronie", "po prawej stronie"]];
+const similar = (a, b) => (a.group && a.group === b.group) || a.gl.some(g => b.gl.includes(g)) || SYN.some(s => s.includes(a.pl) && s.includes(b.pl));
 
 const gram = (id, topic, name, make) => add({id: "g:" + id, kind: "gram", topic, name, make});
 const opts = (right, wrong, n = 3) => shuffle([right, ...shuffle(uniq(wrong).filter(w => w !== right)).slice(0, n)]);
@@ -66,7 +68,7 @@ const ASP = lines(ASPECT);
 for (const [i, p, ui, up] of ASP) gram("asp:" + i, "gasp", i + " → " + p, () => {
   const toP = Math.random() < .6, col = toP ? 1 : 0, right = toP ? p : i;
   return {label: toP ? "Утвори доконаний вид" : "Утвори недоконаний вид", prompt: (toP ? i : p), sub: `${toP ? ui : up} → ${toP ? up : ui}`,
-    answers: [right], options: opts(right, ASP.filter(r => r[0] !== i).map(r => r[col])), note: `${i} (що робити?) — ${p} (що зробити?)`};
+    answers: [right], options: opts(right, ASP.filter(r => r[0] !== i).map(r => r[col])), note: `${i} (що робити?) – ${p} (що зробити?)`};
 });
 
 const WHO = ["ja", "ty", "on / ona", "my", "wy", "oni / one"];
@@ -76,12 +78,12 @@ for (const [v, forms, st, st2, m] of lines(VERBS)) {
   const f = forms.split(","), sie = v.endsWith(" się") ? " się" : "", ua = ITEMS.get("w:" + v).ua;
   gram("pres:" + v, "gczas", v + (m ? ", майбутній час" : ", теперішній час"), () => {
     const k = rnd(6);
-    return {label: m ? "Майбутній час: постав у форму" : "Теперішній час: постав у форму", prompt: `${WHO[k]} ___`, sub: `${v} — ${ua}`,
+    return {label: m ? "Майбутній час: постав у форму" : "Теперішній час: постав у форму", prompt: `${WHO[k]} ___`, sub: `${v} – ${ua}`,
       answers: [f[k] + sie], options: opts(f[k] + sie, f.map(x => x + sie)), note: f.map((x, i) => `${WHO[i]} ${x}${sie}`).join(", ")};
   });
   gram("past:" + v, "gczas", v + ", минулий час", () => {
     const k = rnd(PAST.length), all = PAST.map(([, e, vir]) => (vir ? st2 : st) + e + sie);
-    return {label: "Минулий час: постав у форму", prompt: `${PAST[k][0]} ___`, sub: `${v} — ${ua}`, answers: [all[k]], options: opts(all[k], all)};
+    return {label: "Минулий час: постав у форму", prompt: `${PAST[k][0]} ___`, sub: `${v} – ${ua}`, answers: [all[k]], options: opts(all[k], all)};
   });
 }
 const BE = ["będę", "będziesz", "będzie", "będziemy", "będziecie", "będą"];
@@ -131,18 +133,29 @@ ordItem("teen", "Порядкові 11–20", () => 11 + rnd(10));
 ordItem("tens", "Порядкові 21–99", () => 21 + rnd(78));
 gram("date", "gnum", "Дати словами", () => {
   const d = 1 + rnd(28), [n, , gen] = pick(MON), o = ord(d), r = `${inflect(o, "ego")} ${gen}`;
-  return {label: "Котре сьогодні? Напиши дату словами", prompt: `Dzisiaj jest ${d} ${gen}.`, answers: [r],
-    options: opts(r, [`${o} ${gen}`, `${card(d)} ${gen}`, `${inflect(o, "ego")} ${n}`]), note: "У датах порядковий числівник стоїть у родовому: pierwszego, drugiego, trzeciego…"};
+  return {label: "Котре сьогодні? Напиши дату словами", prompt: `Dzisiaj jest ${d} ${gen}.`, answers: [r, `${o} ${gen}`],
+    options: opts(r, [`${card(d)} ${gen}`, `${inflect(o, "ego")} ${n}`, `${o} ${n}`]), note: `Після «dzisiaj jest» правильно і ${r}, і ${o} ${gen}.`};
+});
+gram("date2", "gnum", "Коли? Дата словами", () => {
+  const d = 1 + rnd(28), [n, , gen] = pick(MON), o = ord(d), r = `${inflect(o, "ego")} ${gen}`;
+  return {label: "Kiedy? Встав дату словами", prompt: `Egzamin jest ___. (${d} ${gen})`, answers: [r], full: `Egzamin jest ${r}.`,
+    options: opts(r, [`${o} ${gen}`, `${card(d)} ${gen}`, `${inflect(o, "ego")} ${n}`]), note: "На питання «kiedy?» дата завжди в родовому: pierwszego, drugiego, trzeciego…"};
 });
 const H = h => ord((h + 11) % 12 + 1), hA = h => inflect(H(h), "a"), hEj = h => inflect(H(h), "ej");
 const clock = (id, name, min, make) => gram("clk:" + id, "gnum", name, () => {
   const h = 1 + rnd(12), t = `${h}:${min}`;
   return {label: "Która godzina?", clock: [h, +min], prompt: t, ...make(h)};
 });
-clock("full", "Рівна година", "00", h => ({answers: [hA(h)], options: opts(hA(h), [H(h), hEj(h), hA(h + 1)]), note: `Jest ${hA(h)}. Зустріч: o ${hEj(h)}.`}));
-clock("half", "Пів на…", "30", h => ({answers: [`wpół do ${hEj(h + 1)}`], options: opts(`wpół do ${hEj(h + 1)}`, [`wpół do ${hEj(h)}`, `wpół do ${hA(h + 1)}`, `kwadrans po ${hEj(h)}`]), note: "wpół do + наступна година: 2:30 = wpół do trzeciej"}));
-clock("past", "Чверть по…", "15", h => ({answers: [`kwadrans po ${hEj(h)}`], options: opts(`kwadrans po ${hEj(h)}`, [`za kwadrans ${hA(h)}`, `kwadrans po ${hA(h)}`, `kwadrans po ${hEj(h + 1)}`]), note: "po + місцевий: po ósmej"}));
-clock("to", "За чверть…", "45", h => ({answers: [`za kwadrans ${hA(h + 1)}`], options: opts(`za kwadrans ${hA(h + 1)}`, [`za kwadrans ${hEj(h + 1)}`, `za kwadrans ${hA(h)}`, `kwadrans po ${hEj(h)}`]), note: "za kwadrans + називний: za kwadrans dziewiąta"}));
+clock("full", "Рівна година", "00", h => ({answers: [hA(h), `godzina ${hA(h)}`], options: opts(hA(h), [H(h), hEj(h), hA(h + 1)]), note: `Jest ${hA(h)}. Зустріч: o ${hEj(h)}.`}));
+clock("half", "Пів на…", "30", h => ({answers: [`wpół do ${hEj(h + 1)}`, `${hA(h)} trzydzieści`], options: opts(`wpół do ${hEj(h + 1)}`, [`wpół do ${hEj(h)}`, `wpół do ${hA(h + 1)}`, `kwadrans po ${hEj(h)}`]), note: `wpół do + наступна година. Можна й так: ${hA(h)} trzydzieści`}));
+clock("past", "Чверть по…", "15", h => ({answers: [`kwadrans po ${hEj(h)}`, `${hA(h)} piętnaście`, `piętnaście po ${hEj(h)}`], options: opts(`kwadrans po ${hEj(h)}`, [`za kwadrans ${hA(h)}`, `kwadrans po ${hA(h)}`, `kwadrans po ${hEj(h + 1)}`]), note: `po + місцевий: po ${hEj(h)}. Можна й так: ${hA(h)} piętnaście`}));
+clock("to", "За чверть…", "45", h => ({answers: [`za kwadrans ${hA(h + 1)}`, `${hA(h)} czterdzieści pięć`, `za piętnaście ${hA(h + 1)}`], options: opts(`za kwadrans ${hA(h + 1)}`, [`za kwadrans ${hEj(h + 1)}`, `za kwadrans ${hA(h)}`, `kwadrans po ${hEj(h)}`]), note: `za kwadrans + називний. Можна й так: ${hA(h)} czterdzieści pięć`}));
+// розклади й квитки в Польщі пишуть у 24-годинному форматі
+gram("clk:24", "gnum", "Час 13:00–23:45", () => {
+  const h = 13 + rnd(11), m = pick([0, 15, 30, 45]), a = x => inflect(ord(x), "a"), t = m ? " " + card(m) : "", r = a(h) + t;
+  return {label: "Która godzina? Як у розкладі", prompt: `${h}:${String(m).padStart(2, "0")}`, answers: [r, "godzina " + r], options: opts(r, [a(h - 1) + t, ord(h) + t, card(h) + t, a(h - 10) + t]),
+    note: `${h}:00 = ${a(h)}. У розмові кажуть і ${hA(h)}.`};
+});
 gram("at", "gnum", "О котрій?", () => { const h = 1 + rnd(12);
   return {label: "O której jest spotkanie?", prompt: `Spotkanie jest o ___. (${h}:00)`, answers: [hEj(h)], options: opts(hEj(h), [hA(h), H(h), hEj(h + 1)]), note: "о котрій = o + місцевий: o ósmej"}; });
 
@@ -151,7 +164,7 @@ const PAIRN = [2, 3, 4, 5, 6, 7, 8, 9];
 gram("num:conf", "gnum", "Не сплутай: -naście чи -dzieści", () => {
   const d = pick(PAIRN), n = Math.random() < .5 ? 10 + d : 10 * d, w = card(n);
   return {label: "Яке це число?", prompt: w, answers: [String(n)], options: opts(String(n), [String(10 + d), String(10 * d), String(d), String(100 * d)]), only: true,
-    note: n < 20 ? `${w} = ${n}. -naście — це 11–19 (як «-надцять»)` : `${w} = ${n}. -dzieści / -dziesiąt — це десятки (як «-десят»)`};
+    note: n < 20 ? `${w} = ${n}. -naście – це 11–19 (як «-надцять»)` : `${w} = ${n}. -dzieści / -dziesiąt – це десятки (як «-десят»)`};
 });
 gram("num:pair", "gnum", "Напиши: 13 чи 30", () => {
   const d = pick(PAIRN), n = Math.random() < .5 ? 10 + d : 10 * d;
@@ -175,15 +188,15 @@ złoty|złote|złotych|злотий
 rok|lata|lat|рік
 `);
 const formN = n => n === 1 ? 0 : (n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14)) ? 1 : 2;
-const RULEN = ["1 — однина: jeden kot", "2, 3, 4 (і 22, 23, 24…) — kot → koty", "5–21, 25–31… і 12, 13, 14 — родовий множини: pięć kotów"];
+const RULEN = ["1 – однина: jeden kot", "2, 3, 4 (і 22, 23, 24…) – kot → koty", "5–21, 25–31… і 12, 13, 14 – родовий множини: pięć kotów"];
 for (const [k, grp] of [["a", NOUNS.slice(0, 5)], ["b", NOUNS.slice(5, 9)], ["c", NOUNS.slice(9)]]) gram("cnt:" + k, "gnum", `Число + ${grp.map(x => x[0]).join(", ")}`, () => {
   const [sg, pl, gen, ua] = pick(grp), n = pick([1, 2, 3, 4, 5, 6, 8, 11, 12, 13, 15, 20, 22, 23, 24, 25, 30, 34, 45]), f = formN(n), r = [sg, pl, gen][f];
   return {label: "Постав слово у правильну форму", prompt: `${n} ___`, sub: `${sg} (${ua})`, answers: [r], options: opts(r, [sg, pl, gen]),
-    note: `${n} ${r}. ${RULEN[f]}${sg === "rok" ? ". Rok — особливе: rok, 2 lata, 5 lat" : ""}`};
+    note: `${n} ${r}. ${RULEN[f]}${sg === "rok" ? ". Rok – особливе: rok, 2 lata, 5 lat" : ""}`};
 });
 gram("age", "gnum", "Скільки тобі років?", () => {
   const n = pick([18, 19, 20, 21, 22, 23, 24, 25, 30, 32, 34, 40, 43, 52]), r = n === 1 ? "rok" : formN(n) === 1 ? "lata" : "lat";
-  return {label: "Ile masz lat? Встав слово", prompt: `Mam ${n} ___.`, sub: `Мені ${n}`, answers: [r], options: opts(r, ["rok", "lata", "lat", "roku"]), note: `Mam ${card(n)} ${r}. 22, 23, 24 → lata, інші → lat`};
+  return {label: "Ile masz lat? Встав слово", prompt: `Mam ${n} ___.`, sub: `Мені ${n}`, answers: [r], options: opts(r, ["rok", "lata", "lat", "roku"]), note: `Mam ${card(n)} ${r}. Закінчується на 2, 3, 4 → lata. На 12, 13, 14 і решту → lat`};
 });
 gram("price", "gnum", "Скільки коштує?", () => {
   const n = pick([2, 3, 4, 5, 7, 10, 12, 14, 15, 20, 22, 24, 35, 50, 99]), r = ["złoty", "złote", "złotych"][formN(n)];
@@ -199,7 +212,7 @@ function ask(it, box, mode) {
   }
   const typed = mode === "type" || (mode !== "choice" && box >= 2), words = [...ITEMS.values()].filter(w => w.kind === "word" && w !== it && !similar(w, it));
   const same = shuffle(words.filter(w => w.topic === it.topic)), dis = [...same.slice(0, 3), ...shuffle(words).slice(0, 3)].slice(0, 3);
-  const toUa = !typed && (mode === "choice" ? Math.random() < .5 : box === 0 && !it.cog), base = {id: it.id, note: `${it.pl} — ${it.ua}`, say: variants(it.pl)[0]};
+  const toUa = !typed && (mode === "choice" ? Math.random() < .5 : box === 0 && !it.cog), base = {id: it.id, note: `${it.pl} – ${it.ua}`, say: variants(it.pl)[0]};
   if (toUa) return {...base, type: "choice", label: "Що це означає?", prompt: it.pl, answers: [it.ua], options: opts(it.ua, dis.map(d => d.ua))};
   return {...base, type: typed ? "type" : "choice", label: typed ? "Напиши польською" : "Як це польською?", prompt: it.ua, answers: variants(it.pl), options: opts(it.pl, dis.map(d => d.pl)), word: true};
 }
@@ -215,13 +228,25 @@ function check(q, val) {
     for (const w of ITEMS.values()) if (w.kind === "word" && w !== it && similar(w, it) && variants(w.pl).map(norm).includes(v)) return "synonym";
   }
   if (a.some(x => fold(x) === fold(v))) return "almost";
-  if (q.word && a.some(x => x.length > 5 && dist(x, v) === 1)) return "almost";
+  if (q.word && a.some(x => x.length > 5 && dist(x, v) === 1) && ![...ITEMS.values()].some(w => w.kind === "word" && w.id !== q.id && variants(w.pl).some(p => norm(p) === v))) return "almost";
   return "no";
 }
 
 /* ---------- повторення ---------- */
 const DAYS = [0, 1, 2, 4, 8, 16, 35, 90], SOLID = 4;
 const today = () => { const d = new Date(); return Math.floor((d - d.getTimezoneOffset() * 6e4) / 864e5); };
+// прибирає з прогресу все, що записане не за правилами: зіпсований файл не має ламати апку
+const isRow = (v, n) => Array.isArray(v) && v.length === n && Number.isFinite(v.at(-1));
+function clean(d) {
+  const m = fresh(), obj = x => x && typeof x === "object" && !Array.isArray(x) ? Object.entries(x) : [];
+  for (const [k, v] of obj(d?.items)) if (isRow(v, 4) && v.every(Number.isFinite)) m.items[k] = [Math.min(7, Math.max(0, v[0] | 0)), ...v.slice(1)];
+  for (const k of ["off", "read", "pics"]) for (const [i, v] of obj(d?.[k])) if (isRow(v, 2) && Number.isFinite(v[0])) m[k][i] = v;
+  for (const k of ["own", "desc"]) for (const [i, v] of obj(d?.[k])) if (isRow(v, 2) && typeof v[0] === "string") m[k][i] = v;
+  for (const k of ["days", "news"]) for (const [i, v] of obj(d?.[k])) if (Number.isFinite(v)) m[k][i] = v;
+  for (const [i, v] of obj(d?.log)) if (Array.isArray(v) && +i > 0) { const l = v.filter(x => LOGGED.includes(x)); if (l.length) m.log[i] = uniq(l); }
+  if (isRow(d?.perDay, 2) && [10, 15, 20, 30].includes(d.perDay[0])) m.perDay = d.perDay;
+  return m;
+}
 const fresh = () => ({v: 1, items: {}, off: {}, own: {}, days: {}, news: {}, log: {}, read: {}, pics: {}, desc: {}, perDay: [15, 0]});
 // items: id -> [рівень, день повторення, помилки, час]; off: id -> [0|1, час]; own: pl -> [ua | "", час]
 function grade(S, id, res) {
@@ -247,13 +272,25 @@ const active = (S, it) => { const o = S.off[it.id]; return o ? !o[0] : !it.easy;
 const pool = S => [...ITEMS.values()].filter(it => active(S, it));
 
 /* ---------- щоденне завдання: слова з усіх тем упереміш ---------- */
-const TYPES = ["text", "cards", "pic", "type", "num", "gram", "sent", "mix"];
+const TYPES = ["text", "cards", "pic", "type", "num", "gram", "sent", "mix"], LOGGED = [...TYPES, "pairs", "hard"];
+const WARM = 15, DEBT = 45; // розминка перед завданням; за такого боргу нових слів не додаємо
 // по черзі з різних тем, щоб поруч не стояли слова з одного уроку
 function spread(l) {
   const g = {}; for (const i of shuffle(l)) (g[i.topic] ??= []).push(i);
   const out = []; let q = shuffle(Object.values(g));
   while (q.length) { for (const x of q) out.push(x.pop()); q = q.filter(x => x.length); }
   return out;
+}
+// слова, які пора повторити: найдавніші спершу
+const dueWords = S => { const t = today(); return pool(S).filter(i => i.kind === "word" && S.items[i.id]?.[1] <= t).sort((a, b) => S.items[a.id][1] - S.items[b.id][1]); };
+const warmup = S => shuffle(dueWords(S).slice(0, WARM));
+// слова для завдання; fresh = чи можна брати ще не бачені
+function wordPick(S, cands, n, allowNew = true) {
+  const t = today(), due = dueWords(S), set = new Set(cands), D = due.filter(i => set.has(i)), nw = allowNew && due.length < DEBT;
+  const N = nw ? spread(cands.filter(i => !S.items[i.id])) : [], out = D.splice(0, nw ? Math.ceil(n * .65) : n);
+  out.push(...N.splice(0, n - out.length)); out.push(...D.splice(0, n - out.length));
+  out.push(...spread(cands.filter(i => S.items[i.id]?.[1] > t)).slice(0, n - out.length));
+  return shuffle(out);
 }
 function mixPick(S, cands, n) {
   const t = today(), due = [], nw = [], rest = [];
@@ -268,4 +305,38 @@ const textWords = x => uniq([...(OLD_KEYS[x.id] || []), ...[...x.p.join(" ").mat
 const pickText = S => ALLTEXTS.map((x, i) => [S.read[x.id]?.[0] || 0, S.read[x.id]?.[1] || 0, i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2])[0][3];
 const PICL = typeof PICS !== "undefined" ? PICS : [];
 const pickPic = S => PICL.map((x, i) => [S.pics?.[x.id]?.[0] || 0, S.pics?.[x.id]?.[1] || 0, Math.random(), x]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2])[0]?.[3];
-if (typeof module !== "undefined") module.exports = {ITEMS, TOPICS, ALLTEXTS, TYPES, ask, check, grade, merge, mixPick, suggest, textWords, pickText, pickPic, usedHint, PICL, pool, fresh, today};
+/* ---------- приклади й слова в текстах ---------- */
+// коли слово повернеться, якщо відповісти так
+function nextIn(S, id, res) {
+  const c = {items: {[id]: S.items[id] && [...S.items[id]]}, days: {}, news: {}}; if (!c.items[id]) delete c.items[id];
+  grade(c, id, res); return c.items[id][1] - today();
+}
+// форма слова: та сама, відома з дієвідміни, або той самий початок із коротким закінченням
+const FORMS = new Map();
+for (const [v, f] of lines(VERBS)) for (const x of f.split(",")) FORMS.set(norm(x), v.replace(/ się$/, ""));
+const ENDS = new Set(",a,e,ę,ą,y,i,u,o,ie,em,ie,ii,ego,emu,ej,ym,im,ych,ich,ymi,imi,ów,om,ami,ach,owi,owie,mi,iem,ia,iu,ię,ią".split(","));
+function formOf(w, lemma) {
+  if (w === lemma || FORMS.get(w) === lemma) return true;
+  if (lemma.length < 4 || /ć$|c$/.test(lemma)) return false;
+  const st = /[aeyio]$/.test(lemma) ? lemma.slice(0, -1) : lemma;
+  return st.length > 3 && w.startsWith(st) && ENDS.has(w.slice(st.length));
+}
+const toks = s => norm(s).replace(/[()–—\/]/g, " ").split(/\s+/).filter(Boolean);
+const EXS = typeof PICZ === "undefined" ? [] : Object.values(PICZ).flatMap(v => v.trim().split("\n").map(l => l.split("|"))).filter(x => x[1] && !x[0].includes(" / "));
+const NOEX = new Set(["drogi", "późno", "światła"]); // підібраний приклад мав би інше значення
+// коротке речення з цим словом: [польською, українською]
+function example(it) {
+  if (it.kind !== "word" || NOEX.has(it.pl)) return null;
+  const L = toks(variants(it.pl)[0]); if (!L.length || L.length > 3) return null;
+  const hit = EXS.filter(([pl]) => { const t = toks(pl); return t.some((_, i) => L.every((l, k) => t[i + k] && formOf(t[i + k], l))); });
+  return hit.sort((a, b) => a[0].length - b[0].length)[0] || null;
+}
+// усі слова тексту, які є в списку: форма → слово
+const LEMMA = new Map();
+function textMap(form) {
+  const w = norm(form); if (LEMMA.has(w)) return LEMMA.get(w);
+  const W = [...ITEMS.values()].filter(i => i.kind === "word" && !/ /.test(i.pl));
+  const r = W.find(i => norm(i.pl) === w) || W.find(i => FORMS.get(w) === i.pl) || W.find(i => formOf(w, norm(i.pl))) || null;
+  LEMMA.set(w, r); return r;
+}
+if (typeof module !== "undefined") module.exports = {ITEMS, TOPICS, ALLTEXTS, TYPES, ask, check, grade, merge, mixPick, wordPick, warmup, dueWords, clean, nextIn, example, textMap, suggest, textWords, pickText, pickPic, usedHint, PICL, pool, fresh, today};

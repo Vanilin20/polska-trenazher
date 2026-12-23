@@ -1,88 +1,198 @@
 <!DOCTYPE html>
 <html lang="uk"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Польська на повторення</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
+<meta name="theme-color" content="#ff9fc4">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Польська">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png" type="image/png"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Onest:wght@400;500;700;800&display=swap" crossorigin="anonymous">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#1b0d11);--ink:light-dark(#24070e,#fbeef0);--soft:light-dark(#6d4a52,#cda9b1);--line:light-dark(#ecd9dd,#46262e);--tint:light-dark(#fdf1f3,#2a151b);
---red:light-dark(#c4122f,#8d0f25);--act:light-dark(#c4122f,#ff8095);--on:light-dark(#fff,#2a050c);--ok:light-dark(#0b6b3a,#7fdca4);--okbg:light-dark(#e2f5e9,#123322);--warn:light-dark(#7a5200,#ffd37a);--warnbg:light-dark(#fff2cf,#3a2b0c);--nobg:light-dark(#ffe3e7,#47141f);--sun:#ffc629}
+:root{color-scheme:light dark;--bg:light-dark(#ffdbe8,#26060f);--paper:light-dark(#fff,#3a0f1c);--ink:light-dark(#35000c,#ffe9f0);--soft:light-dark(#7a2c42,#e6b0c0);--line:light-dark(#f5bfd2,#5c2435);--edge:light-dark(#9c4460,#b8748a);--tint:light-dark(#ffe9f1,#4b1828);
+--act:light-dark(#a8061f,#ff9db1);--main:light-dark(#35000c,#ffb6ce);--on:light-dark(#fff,#35000c);--ok:light-dark(#0b5c33,#7fdca4);--okbg:light-dark(#d3f0db,#123322);--warn:light-dark(#6e4a00,#ffd37a);--warnbg:light-dark(#ffeab0,#3a2b0c);--nobg:light-dark(#fff,#4a1322);--sun:#ffc629;
+--c0:light-dark(#cb0a26,#ff4766);--c1:light-dark(#ef4a12,#ff8142);--c2:light-dark(#8a0f2e,#ffb3cf);--c3:light-dark(#fff,#fff);--shade:light-dark(#35000c55,#0008);
+--disp:"Dela Gothic One","Dela запас",Onest,sans-serif;--out:cubic-bezier(.23,1,.32,1);--safe:env(safe-area-inset-bottom,0px);--nav:calc(60px + var(--safe))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+@font-face{font-family:"Dela запас";src:local("Arial Black"),local("Roboto Black"),local("Arial Bold");size-adjust:112%}
+body[data-v=home]{--bg:light-dark(#ff9fc4,#43091d);--act:light-dark(#7d0014,#ffb3c6);--soft:light-dark(#5c1228,#f0bccb);--edge:light-dark(#7d2742,#c98aa0)}
 *{box-sizing:border-box;min-width:0}
-html{height:100%}
-body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:17px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,6vw,50px);line-height:1.05;font-weight:800;text-wrap:balance}h2{font-size:26px;line-height:1.15;font-weight:800}
-button,input,select{font:inherit;color:inherit}
-button{min-height:44px;border:0;border-radius:12px;background:none;cursor:pointer;touch-action:manipulation}
-input,select{min-height:48px;border:2px solid var(--line);border-radius:12px;background:var(--bg);padding:8px 14px;width:100%}
-:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+html{height:100%;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;scrollbar-color:var(--edge) transparent}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:17px/1.5 Onest,system-ui,sans-serif;overflow-x:clip;accent-color:var(--act);caret-color:var(--act)}
+::selection{background:var(--sun);color:#2a0a00}
+h1,h2,h3,p,ul{margin:0}h1,h2,h3{text-wrap:balance}
+h1,.q{font-family:var(--disp);font-weight:400;word-spacing:.1em}h1{font-size:30px;line-height:1.12;overflow-wrap:break-word}h2{font-size:22px;line-height:1.2;font-weight:700}h3{font-size:17px;font-weight:700}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:3px;background:none;cursor:pointer;padding:8px 14px}
+button,a,summary,label{touch-action:manipulation}button,nav a,summary{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button:not(:disabled){transition:transform .12s var(--out)}button:not(:disabled):active{transform:scale(.97)}
+input,select,textarea{min-height:50px;border:2px solid var(--edge);border-radius:3px;background:var(--paper);padding:10px 14px;width:100%}
+::placeholder{color:var(--soft);opacity:1}
+:focus-visible{outline:3px solid light-dark(#1f6fd6,#ffc629);outline-offset:2px}input:focus-visible,textarea:focus-visible,select:focus-visible{outline-offset:-2px}@media(hover:none) and (pointer:coarse){#nx:focus-visible,#turn:focus-visible,.rate button:focus-visible{outline:0}}[tabindex="-1"]:focus{outline:0}
 [hidden]{display:none!important}
-.wrap{max-width:1040px;margin:auto;padding-inline:max(20px,4vw)}
-nav{background:var(--red);color:#fff}nav .wrap{display:flex;gap:4px;padding-block:8px}
-nav a{color:#fff;text-decoration:none;padding:10px 14px;border-radius:10px;font-weight:500}nav a[aria-current]{background:#fff;color:#a30d25}
-#hero{background:var(--red);color:#fff;overflow:hidden}
-#hero .wrap{position:relative;min-height:330px;display:grid;align-content:center;justify-items:start;gap:16px;padding-block:28px 44px}
-#hero p{max-width:23em}#hero .txt{position:relative;z-index:1;max-width:min(560px,66%);display:grid;gap:14px;justify-items:start}
-#cut{position:absolute;right:-60px;top:50%;width:430px;height:430px;transform:translateY(-50%)}
-.big{background:var(--sun);color:#2a0a00;font-weight:700;font-size:19px;padding:14px 28px}
-.main{background:var(--act);color:var(--on);font-weight:700;padding:12px 24px}
-.ghost{border:2px solid var(--line);padding:8px 16px;font-weight:500}
-section{padding-block:34px}
-.modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px;margin-top:16px}
-.modes button{text-align:start;background:var(--tint);padding:16px 18px}.modes b{display:block;font-size:18px}.modes span{color:var(--soft);font-size:15px;line-height:1.35;display:block}
-.modes button:hover,.opt:hover:not(:disabled){background:var(--line)}
-.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;max-width:460px;margin-bottom:30px}.week div{text-align:center;font-size:14px;color:var(--soft)}.week i{display:grid;place-items:center;width:38px;height:38px;margin:0 auto 4px;border-radius:50%;border:2px solid var(--line);font-style:normal;font-weight:700}.week .on i{background:var(--act);border-color:var(--act);color:var(--on)}.week .now{color:var(--ink);font-weight:500}.week .now i{border-color:var(--act)}
-.modes .done::after{content:"Сьогодні зроблено";display:block;color:var(--ok);font-size:14px;font-weight:500;margin-top:4px}
-.read{font-size:19px;line-height:1.75}.gl{min-height:0;padding:0;border-radius:0;color:inherit;border-bottom:2px dotted var(--act)}.gl.on{background:var(--sun);color:#2a0a00}
-#tip{position:sticky;bottom:12px;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;font-weight:500}
-.card{border:2px solid var(--line);border-radius:18px;background:var(--tint);min-height:230px;display:grid;place-content:center;gap:12px;text-align:center;padding:24px;width:100%}.card .q{font-size:clamp(27px,6vw,38px)}
-.rate{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.rate button{padding-inline:6px}
-.pic{display:block;width:100%;max-height:62vh;object-fit:contain;border-radius:14px;background:var(--tint)}
-.hints{display:flex;flex-wrap:wrap;gap:8px}.hints span{border:2px solid var(--line);border-radius:999px;padding:6px 12px;font-size:15px}.hints span.used{border-color:var(--ok);background:var(--okbg)}.hints i{font-style:normal;color:var(--act);font-size:13px;font-weight:500;margin-inline-start:6px}
-textarea{font:inherit;width:100%;min-height:150px;border:2px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);color:var(--ink);resize:vertical}
-.tw{overflow-x:auto}.nums{border-collapse:collapse;width:100%;font-size:17px}.nums td,.nums th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:start}.nums td,.nums td:last-child{width:50%;vertical-align:top;text-align:start}.nums td b{display:block;color:var(--act)}.nums td+td,.nums th+th{border-inline-start:2px solid var(--line);padding-inline-start:12px}.say{padding:2px 8px;min-height:36px;margin-inline-start:4px}
-.zd{display:grid;gap:2px;padding-inline-start:28px;margin:0}.zd button{display:grid;gap:2px;text-align:start;width:100%;padding:8px 4px;min-height:44px;border-bottom:1px solid var(--line);border-radius:0;font-size:17px}.zd small{color:var(--soft);font-size:15px}
-.btnlike{display:inline-grid;place-items:center;min-height:44px;padding:0 18px;border-radius:12px;cursor:pointer;font-weight:500}
-.tl{display:grid}.tl button{text-align:start;border-bottom:1px solid var(--line);border-radius:0;padding:14px 2px;display:flex;justify-content:space-between;gap:12px}
-.soft{color:var(--soft);font-size:15px}
-.bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--act)}
-#play{max-width:680px;margin:auto;padding:18px 20px 40px;display:grid;gap:18px}
-#play .top{display:flex;align-items:center;gap:14px}#play .top .bar{flex:1}
-.q{font-size:clamp(25px,5vw,34px);font-weight:700;line-height:1.2;overflow-wrap:break-word}
-.opts{display:grid;gap:10px}.opt{text-align:start;border:2px solid var(--line);padding:12px 16px;background:var(--bg)}
-.opt.ok{border-color:var(--ok);background:var(--okbg)}.opt.no{border-color:var(--act);background:var(--nobg)}
-.keys{display:flex;flex-wrap:wrap;gap:6px}.keys button{width:44px;border:2px solid var(--line);font-weight:500}
-.tiles{display:flex;flex-wrap:wrap;gap:8px;min-height:52px}.tiles button{border:2px solid var(--line);padding:8px 14px;background:var(--bg)}.tiles button:disabled{opacity:.25}
-#line{border-bottom:2px solid var(--line);padding-bottom:8px}
-.fb{border-radius:14px;padding:16px 18px;display:grid;gap:6px}.fb.ok{background:var(--okbg)}.fb.almost{background:var(--warnbg)}.fb.no{background:var(--nobg)}
-.fb b{font-size:19px}.pairs{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pairs .opt[aria-pressed=true]{border-color:var(--act);background:var(--tint)}.pairs .ok{opacity:.45}
-table{width:100%;border-collapse:collapse}td{border-bottom:1px solid var(--line);padding:8px 8px 8px 0;vertical-align:middle}td:last-child{text-align:end;padding-right:0;width:1%}
-#words table{table-layout:fixed}#words td{overflow-wrap:break-word}#words td:last-child{width:116px}::placeholder{color:var(--soft);opacity:1}#addMsg{margin-bottom:10px}#words td b{font-weight:500}#words h3{margin-top:28px;font-size:20px}#words button{font-size:14px;padding:4px 12px;white-space:nowrap}.dim td:not(:last-child){opacity:.55}
-.add{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin-block:14px}
-fieldset{border:0;padding:0;margin:0}legend{font-weight:500;padding:0 0 8px}
-.face{width:150px;height:150px}
-@media(max-width:560px){#words table,#words tbody{display:block}#words tr{display:grid;grid-template-columns:1fr auto;column-gap:12px;border-bottom:1px solid var(--line);padding-block:8px}#words td{border:0;padding:0}#words td:last-child{width:auto;grid-area:1/2/3/3;align-self:center}#hero .txt{max-width:100%}#hero .wrap{align-content:end;padding-top:215px}#cut{width:330px;height:330px;top:-125px;right:-40px;transform:none}#hero .wrap{min-height:0}.add{grid-template-columns:1fr}nav a{padding:10px}}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.soft{color:var(--soft);font-size:15px;line-height:1.45}
+/* кнопка відрізана ножицями; форма на підкладці, щоб рамка фокуса не обрізалася */
+.main,.big{position:relative;isolation:isolate;color:var(--on);font-weight:700;min-height:54px;padding:12px 20px;width:100%}.main::before,.big::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--main);clip-path:polygon(0 0,100% 3%,99.3% 100%,.6% 96%)}.big{font-size:20px;min-height:58px}
+.ghost{border:2px solid var(--edge);font-weight:500;background:var(--paper)}
+.main:disabled{color:var(--soft);cursor:default}.main:disabled::before{background:var(--tint)}
+.link{color:var(--act);font-weight:500;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1.5px;padding-inline:4px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.wrap{max-width:760px;margin:auto;padding:max(24px,env(safe-area-inset-top)) 20px calc(var(--nav) + 28px)}
+section+section{margin-top:36px}
+
+/* меню: унизу на телефоні, угорі на ноутбуці */
+nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--bg);display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px 8px calc(6px + var(--safe))}
+nav a{display:grid;place-items:center;min-height:48px;color:var(--soft);text-decoration:none;border-radius:12px;font-weight:500;font-size:15px}
+nav a[aria-current]{color:var(--ink);font-weight:700}nav a[aria-current] span{box-shadow:0 3px var(--act)}
+
+/* головна: стіна витинанок, під нею складений папір на сьогодні */
+#hero .in{max-width:560px;margin:auto;display:grid;gap:14px;padding:0 20px 14px}
+#wall{height:clamp(150px,calc(100svh - 566px),430px);margin:0 -20px;position:relative;overflow:hidden}#wall canvas{position:absolute;display:block}
+canvas{filter:drop-shadow(0 3px 3px var(--shade))}
+#tag{position:absolute;left:20px;bottom:6px;z-index:2;display:flex;align-items:center;min-height:44px;padding:6px 16px;background:light-dark(#fff,#ffe9f0);color:#35000c;font:400 18px/1.1 var(--disp);text-decoration:none;clip-path:polygon(0 4%,100% 0,98.6% 95%,1.2% 100%)}#tag:focus-visible{outline-offset:-5px}
+.lead{display:grid;grid-template-columns:104px 1fr;gap:14px;align-items:center;min-height:132px}.lead canvas{justify-self:center}.lead div{display:grid;gap:6px}.lead p{line-height:1.4;min-height:2.8em}
+#rest{max-width:560px;margin:auto;padding:4px 20px calc(var(--nav) + 12px)}
+#rest h2{font-size:19px;margin-bottom:2px}
+.modes{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:first baseline}
+.modes dt{color:var(--soft);font-size:15px}.modes dd{margin:0;display:flex;flex-wrap:wrap;column-gap:14px}
+.modes button{padding:0;font-weight:500;display:flex;gap:4px;align-items:center}
+.modes button span{border-bottom:2px solid var(--act);line-height:1.35}.modes .done span{border-color:var(--soft)}.modes svg{width:18px;height:18px;stroke-width:3}
+
+/* завдання: питання вгорі, дія внизу */
+#play{max-width:680px;margin:auto;min-height:var(--vh,100dvh);display:grid;grid-template-rows:auto 1fr auto;padding-top:env(safe-area-inset-top)}
+.top{display:flex;align-items:center;gap:10px;padding:8px 20px 8px 8px;min-height:60px}
+.top .x{width:44px;padding:0;display:grid;place-items:center}.top h2{font-size:18px;flex:1}
+.top .soft{margin-inline-start:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stage{padding:0 20px 20px;display:grid;gap:10px;align-content:end}
+.paper{display:grid;place-items:center;position:relative;margin-block:auto;align-self:center}.paper canvas{grid-area:1/1}.paper .off{filter:none;pointer-events:none}
+.stage.up{align-content:start;gap:16px}
+.q{font-size:clamp(20px,calc((min(100vw,680px) - 40px)/(var(--l,8)*.76)),42px);line-height:1.14;overflow-wrap:break-word}
+.q.long{font:700 24px/1.32 Onest,system-ui,sans-serif;word-spacing:0}.gap{color:var(--act)}.gap.in{color:var(--ok)}
+.dock{position:sticky;bottom:0;z-index:2;background:var(--paper);padding:12px 20px calc(16px + var(--safe));display:grid;gap:10px}
+.two{display:grid;grid-template-columns:auto 1fr;gap:10px}.two .ghost{min-height:54px}
+.opts{display:grid;gap:10px}.opt{text-align:start;border:2px solid var(--edge);background:var(--paper);min-height:54px;padding:10px 16px;font-weight:500;line-height:1.3;overflow-wrap:break-word}
+.keys{display:grid;grid-template-columns:repeat(9,1fr);gap:5px}.keys button{padding:0;height:46px;background:light-dark(#ffd3e3,#5c2033);font-weight:500;font-size:18px}
+.tiles{display:flex;flex-wrap:wrap;gap:8px}.tiles button{border:2px solid var(--edge);background:var(--paper);font-weight:500}.tiles button:disabled{border-color:var(--line);color:transparent;background:var(--tint)}
+#line{min-height:54px;border-bottom:2px solid var(--edge);padding-bottom:8px}
+.face{width:170px;height:170px}
+
+/* відповідь закриває низ */
+.sheet{padding-top:18px;gap:6px;transition:transform .2s var(--out)}
+@starting-style{.sheet{transform:translateY(28px)}}
+.sheet.ok{background:var(--okbg)}.sheet.almost{background:var(--warnbg)}.sheet.no{background:var(--nobg)}
+.sheet h2{font-size:20px}.sheet.ok h2{color:var(--ok)}.sheet.almost h2{color:var(--warn)}.sheet.no h2{color:var(--act)}
+.cmp{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:19px;font-weight:500;margin:0;align-items:baseline}.cmp dt{font-size:15px;font-weight:400;color:var(--soft)}.cmp dd{margin:0;overflow-wrap:anywhere}
+.cmp u{text-decoration-thickness:3px;text-underline-offset:4px;text-decoration-color:var(--act)}.cmp dd:last-child u{text-decoration-color:var(--ok)}
+.sheet .soft{color:var(--ink)}.sheet .main{margin-top:8px}.sheet .link{color:var(--ink);justify-self:center}
+.sheet .say{justify-self:start}.say{display:inline-flex;gap:8px;align-items:center;font-weight:500;padding-inline:6px}
+
+/* картка */
+.stage.c{display:flex;flex-direction:column}.stage.c .paper{margin:0}.stage.c .card{flex:1;height:auto}
+.card{border-radius:3px;background:var(--paper);box-shadow:0 5px 12px light-dark(#8a0f2e30,#0006);min-height:220px;height:100%;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px;width:100%;touch-action:pan-y;user-select:none}
+button.card:active{transform:none}.card .q{font-size:clamp(20px,calc((min(100vw,680px) - 88px)/(var(--l,8)*.76)),42px)}.card .ex{max-width:26em;display:grid;gap:2px;margin-top:10px}
+.rate{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.rate button{padding:6px 4px;min-height:60px;line-height:1.25;display:grid;place-content:center}.rate b{font-weight:700}.rate small{font-size:13px;font-weight:400;display:block}
+.rate .hot{transform:scale(1.05)}
+.dock>.link{justify-self:center}
+
+/* читання */
+.read{font-size:20px;line-height:1.85;display:grid;gap:14px}
+.gl{min-height:0;display:inline;padding:7px 0;border-radius:4px;color:inherit;font-weight:inherit;text-align:start;line-height:1.3;user-select:text;text-decoration:underline dotted var(--act) 2px;text-underline-offset:5px}.gl.on{background:var(--sun);color:#2a0a00}
+.gl:not(:disabled):active{transform:none}
+.dark{padding-top:14px}.dark .w b{font-size:20px}.dark .w{display:grid;gap:2px;min-height:58px;align-content:center}.dark .w span{color:var(--soft)}
+details summary{min-height:44px;display:flex;align-items:center;color:var(--act);font-weight:500;cursor:pointer}
+
+/* малюнок */
+#play.pic{display:flex;flex-direction:column;height:var(--vh,100dvh);min-height:400px}
+.pic .top{min-height:52px;padding-block:4px}
+.shot{flex:0 1 auto;min-height:110px;display:flex;margin:0 20px;padding:0;background:var(--paper);overflow:hidden}.shot img{width:100%;height:100%;object-fit:contain;display:block}
+.hints{display:flex;gap:8px;overflow-x:auto;padding:10px 20px;scrollbar-width:none;flex:none}.hints button{flex:none;background:var(--paper);font-weight:500;white-space:nowrap}.hints .used{background:var(--okbg);color:var(--ok)}
+.pane{padding:0 20px;display:flex;flex-direction:column;gap:6px;flex:1 1 140px}.pane textarea{flex:1;min-height:100px;resize:none;display:block}.pic.ex .shot{max-height:30%}
+.exs{flex:1 1 0;overflow-y:auto;overscroll-behavior:contain;padding:0 20px}
+.exs ol{margin:0;padding:0;list-style:none}.exs li+li{border-top:1px solid var(--line)}.exs li button{display:block;width:100%;text-align:start;padding:10px 0;border-radius:0}.exs small{display:block;color:var(--soft);font-size:15px}
+.seg{display:grid;grid-template-columns:1fr 1fr;margin:10px 20px;background:var(--paper);padding:3px}.seg button{padding:6px;font-weight:500;color:var(--soft)}.seg [aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:700}
+dialog{border:0;padding:0;background:#000;width:100vw;height:100dvh;max-width:none;max-height:none}dialog button{width:100%;height:100%;padding:0;border-radius:0}dialog img{width:100%;height:100%;object-fit:contain}dialog button:not(:disabled):active{transform:none}
+
+/* числа, пари */
+.nums{border-collapse:collapse;width:100%}.nums td,.nums th{width:50%;padding:4px 0;border-bottom:1px solid var(--line);text-align:start;overflow-wrap:anywhere}.nums td+td,.nums th+th{padding-inline-start:14px;border-inline-start:2px solid var(--line)}.nums button,.nums div{display:block;width:100%;text-align:start;padding:3px 0;line-height:1.3;border-radius:8px}.nums b{color:var(--act);display:block}@media(max-width:350px){.nums{font-size:15px}}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pairs .opt{min-height:62px;padding:8px 12px;transition:opacity .15s}.pairs [aria-pressed=true]{border-color:var(--ink);background:light-dark(#ffd3e3,#5c2033)}.pairs .no{border-color:var(--act)}.pairs .ok{opacity:0}
+
+/* фінал: папір розгортається */
+.fin{align-content:start;gap:8px;padding-top:24px}.fin .new{display:grid;place-items:center;margin:0 -20px 8px;min-height:var(--s)}
+.miss{width:100%;text-align:start;margin-top:12px}.miss h3{margin-bottom:4px}
+.li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line)}.li b{font-weight:700}.li span{text-align:end;color:var(--soft)}
+
+/* слова */
+.hd{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.find{position:sticky;top:0;z-index:3;background:var(--bg);padding:8px 0 10px;margin-inline:-4px;padding-inline:4px}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:10px -20px 0;padding:3px 20px}.chips button{flex:none;background:var(--paper);font-weight:500;font-size:15px}.chips [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#wList h3{font:400 20px/1.2 var(--disp);margin:20px 0 0}
+.w1{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;width:100%;text-align:start;border-bottom:1px solid var(--line);border-radius:0;padding:10px 0;line-height:1.35}.w1:not(:disabled):active{transform:none;background:var(--tint)}
+.w1 b{display:block;font-weight:700;color:var(--ink)}.w1 span{color:var(--soft)}.w1[aria-expanded=true]{border-color:transparent}.w1.dim{opacity:.72}
+.lv{display:flex;gap:4px}.lv i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--edge)}.lv .f{background:var(--ok);border-color:var(--ok)}
+.w2{background:var(--paper);border-radius:3px;padding:12px 14px;margin-bottom:8px;display:grid;gap:6px;justify-items:start}
+.add{display:grid;gap:10px;margin-bottom:14px}
+
+/* тексти */
+.tl{display:grid}.tl button{text-align:start;border-bottom:1px solid var(--line);border-radius:0;padding:13px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:500}.tl svg{color:var(--ok)}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:12px}.gal button{padding:0;aspect-ratio:1;overflow:hidden;position:relative;background:var(--paper)}.gal img{width:100%;height:100%;object-fit:cover;display:block}.gal svg{position:absolute;right:6px;bottom:6px;background:var(--okbg);color:var(--ok);border-radius:50%;padding:4px;width:26px;height:26px;stroke-width:3}
+
+/* прогрес: місяці з витинанок */
+.prog h1{margin-bottom:6px}.mon{margin-top:18px}.mon h3{margin-bottom:6px}.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cal i,.cal span{font-style:normal;display:grid;place-items:center;aspect-ratio:1;font-size:14px;color:var(--soft)}.cal span{aspect-ratio:auto;height:22px}.cal canvas{filter:drop-shadow(0 1px 1px var(--shade))}.cal .now:not(.on){border:2px dashed var(--act);border-radius:50%;color:var(--ink);font-weight:700}
+.when{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;margin-top:12px}.when input{width:auto}
+.stack{display:flex;gap:3px;height:16px;margin:12px 0 10px}.stack i{border-radius:4px;min-width:4px}.leg{display:grid;gap:4px;margin:0;padding:0;list-style:none}.leg li{display:flex;align-items:center;gap:10px}.leg i{width:14px;height:14px;border-radius:4px}.leg b{margin-inline-start:auto;font-variant-numeric:tabular-nums}
+.s1{background:var(--ok)}.s2{background:var(--sun)}.s3{background:var(--line)}
+.set{display:flex;justify-content:space-between;align-items:center;gap:16px}.set select{width:auto}
+.btns{display:grid;gap:10px;margin-top:12px}.btns .ghost{min-height:52px;display:grid;place-items:center;color:inherit;text-decoration:none;border-radius:3px;cursor:pointer;text-align:center;padding:8px 14px}
+
+#toast{position:fixed;z-index:9;top:calc(10px + env(safe-area-inset-top,0px));left:50%;translate:-50% 0;width:min(440px,calc(100vw - 24px));background:var(--ink);color:var(--bg);border-radius:3px;padding:6px 8px 6px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;line-height:1.35;transition:transform .2s var(--out),opacity .2s}
+#toast button{color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:4px}@starting-style{#toast{transform:translateY(-16px);opacity:0}}
+#warn{background:var(--warnbg);color:var(--ink);padding:12px 20px;position:relative;z-index:6}
+
+@media(hover:hover) and (pointer:fine){.opt:hover:not(:disabled),.ghost:hover,button.card:hover,.chips button:not([aria-pressed=true]):hover,.w1:hover,.tl button:hover,.tiles button:hover:not(:disabled),.keys button:hover,.hints button:not(.used):hover{background:var(--line)}.modes button:hover{color:var(--act)}nav a:not([aria-current]):hover{color:var(--ink)}}
+@media(max-height:640px){.face{width:104px;height:104px}.opt{min-height:48px;padding-block:6px}.opts{gap:8px}.stage{gap:8px;padding-bottom:10px}.card{min-height:150px;padding:14px}h1{font-size:26px}.lead{min-height:112px}}
+@media(max-width:350px){.modes{column-gap:10px}.modes dd{column-gap:10px}.keys{gap:3px}.rate button{font-size:15px}}
+@media(min-width:760px){
+nav{position:static;border:0;display:flex;gap:4px;max-width:1040px;margin:auto;padding:12px 20px;background:none}nav a{padding:0 18px}
+.bn{background:var(--bg)}:root{--nav:20px}
+#hero .in{max-width:1040px;grid-template-columns:minmax(0,430px) 1fr;grid-template-rows:1fr auto auto 1fr;column-gap:40px;padding:0 20px}#wall{grid-area:1/2/5/3;height:clamp(300px,calc(100svh - 330px),520px);margin:0}.lead{grid-row:2;grid-template-columns:130px 1fr}#go{grid-row:3}#hero h1{font-size:38px}
+#rest{max-width:1040px;padding-top:26px}.modes{grid-template-columns:repeat(4,auto);justify-content:space-between;gap:0 20px}.modes dt{grid-row:1}.modes dd{grid-row:2;column-gap:16px}
+#play:not(.pic){min-height:0;padding-top:4vh}.stage.up{min-height:300px}.stage.c{min-height:360px}.dock{margin-bottom:24px;padding:20px 24px}
+.wrap{max-width:1040px}#wordsV>*{max-width:720px}#textsV:not([hidden]),#progV:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:0 60px;align-items:start}#textsV section+section{margin:0}#progV{grid-template-rows:auto auto auto 1fr}#progV .prog{grid-row:1/9}#progV .prog+section{margin:0}.btns{grid-template-columns:1fr 1fr}.add{grid-template-columns:1fr 1fr auto}.add .main{width:auto}.card{min-height:320px}}
+@media(prefers-reduced-motion:reduce){*,*::before{transition-duration:.01ms!important}.sheet,#toast{transform:none!important}}
 </style></head><body>
-<nav id="nav"><div class="wrap"><a href="#start">Сьогодні</a><a href="#texts">Тексти</a><a href="#words">Слова</a></div></nav>
+<div id="warn" role="alert" hidden></div>
+<div class="bn"><nav id="nav" aria-label="Розділи"><a href="#start"><span>Сьогодні</span></a><a href="#texts"><span>Тексти</span></a><a href="#words"><span>Слова</span></a><a href="#progress"><span>Прогрес</span></a></nav></div>
 <main>
 <div id="home">
-  <div id="hero"><div class="wrap"><svg id="cut" viewBox="-200 -200 400 400" aria-hidden="true"></svg>
-    <div class="txt"><h1 id="head">Завантажую твій прогрес</h1><p id="sub"></p><button class="big" id="go">Почати</button></div></div></div>
-  <div class="wrap">
-    <section><div class="week" id="week"></div><h2>Або обери інше завдання</h2><p class="soft">У кожному слова з усіх уроків упереміш: те, що пора повторити, і трохи нового.</p><div class="modes" id="modes"></div>
-    <div class="row" style="margin-top:14px"><button class="ghost" data-m="hard">Мої помилки</button><button class="ghost" data-m="pairs">Знайти пари</button></div></section>
-    <section style="padding-top:0"><label class="row" for="per">Скільки слів в одному завданні <select id="per" style="width:auto"><option>10</option><option>15</option><option>20</option><option>30</option></select></label><p class="soft" id="known" style="margin-top:10px"></p><p class="soft" id="store"></p>
-    <h2 style="margin-top:30px">Копія прогресу</h2><p class="soft">Прогрес живе в цьому браузері. Раз на тиждень-два збережи копію у файл. Тоді, якщо браузер очиститься або зміниш телефон, прогрес можна відновити.</p>
-    <div class="row" style="margin-top:12px"><button class="ghost" id="exp">Зберегти копію у файл</button><label class="ghost btnlike" for="imp">Відновити з файлу</label><input type="file" id="imp" accept=".json,application/json" hidden></div><p class="soft" id="bk" role="status"></p></section>
-  </div>
+  <div id="hero"><div class="in"><div id="wall"><a id="tag" href="#progress" hidden></a></div>
+    <div class="lead"><canvas id="lead" aria-hidden="true"></canvas><div><h1 id="head">Польська</h1><p id="sub">Відкриваю твій прогрес…</p></div></div><button class="big" id="go">Почати</button></div></div>
+  <div id="rest"><div><h2>Інше завдання</h2><dl class="modes" id="modes"></dl></div></div>
 </div>
 <div id="play" hidden></div>
-<div id="textsV" class="wrap" hidden><section><h2>Тексти</h2><p class="soft">Тут усі тексти, до будь-якого можна повернутися.</p><div id="texts" class="tl"></div><h2 style="margin-top:36px">Малюнки</h2><p class="soft">Будь-який малюнок можна відкрити: там буде твій збережений опис, його можна переписати.</p><div id="pics" class="tl"></div></section></div>
-<div id="wordsV" class="wrap" hidden><section><h2>Слова</h2><p class="soft">Апка питає всі ці слова. Будь-яке можна вимкнути, а потім повернути.</p>
-  <form class="add" id="addF"><input id="addPl" placeholder="Польською" aria-label="Нове слово польською" autocomplete="off"><input id="addUa" placeholder="Українською" aria-label="Переклад українською" autocomplete="off"><button class="main">Додати слово</button></form>
+<div id="textsV" class="wrap" hidden><section><h1>Тексти</h1><p class="soft" style="margin-top:8px">До будь-якого можна повернутися.</p><div id="tList" class="tl" style="margin-top:8px"></div></section><section><h2>Малюнки</h2><p class="soft" style="margin-top:6px">Відкрий, щоб описати або дописати своє.</p><div id="pics" class="gal"></div></section></div>
+<div id="wordsV" class="wrap" hidden><div class="hd"><h1>Слова</h1><button class="link" id="addB" aria-expanded="false" aria-controls="addF">Додати</button></div>
+  <form class="add" id="addF" hidden><input id="addPl" lang="pl" placeholder="Польською" aria-label="Нове слово польською" autocomplete="off" autocapitalize="off"><input id="addUa" placeholder="Українською" aria-label="Переклад українською" autocomplete="off" autocapitalize="off"><button class="main">Додати слово</button></form>
   <p id="addMsg" role="status" class="soft"></p>
-  <input id="find" type="search" placeholder="Пошук польською або українською" aria-label="Пошук слова"><div id="words"></div></section></div>
+  <div class="find"><input id="find" type="search" placeholder="Пошук" aria-label="Пошук слова польською або українською" enterkeyhint="search" autocapitalize="off"><div class="chips" id="chips" role="group" aria-label="Які слова показати"></div></div><div id="wList"></div><div id="tail"></div></div>
+<div id="progV" class="wrap" hidden>
+  <section class="prog"><h1 id="pHead"></h1><p class="soft" id="pSub"></p><div id="cal"></div><button class="link" id="older" hidden>Показати раніші місяці</button></section>
+  <section><h2 id="wHead"></h2><p class="soft">Слово закріплене після чотирьох вдалих повторів у різні дні.</p><div class="stack" id="stack" aria-hidden="true"></div><ul class="leg" id="leg"></ul></section>
+  <section id="remP" hidden><h2>Нагадування</h2><p class="soft" id="remT" role="status" style="margin-top:6px"></p><div class="when"><input type="time" id="at2" aria-label="О котрій нагадувати" value="19:00"><button class="ghost" id="rem">Увімкнути</button></div>
+    <div id="pinB" hidden><h2 style="margin-top:28px">Віджет</h2><p class="soft" style="margin-top:6px">Папір на сьогодні й стрік на головному екрані телефона.</p><button class="ghost" id="pin" style="margin-top:12px;width:100%">Додати віджет</button></div></section>
+  <section id="remW"><h2>Нагадування</h2><p class="soft" style="margin-top:6px">Календар нагадає щодня, навіть коли апка закрита.</p><div class="when"><input type="time" id="at" aria-label="О котрій нагадувати" value="19:00"><a class="ghost link" id="gcal" target="_blank" rel="noopener" style="min-height:50px;display:grid;place-items:center;text-decoration:none;color:inherit">Google Календар</a></div><button class="link" id="ics">Файл для іншого календаря</button></section>
+  <section><label class="set" for="per"><span><b>Слів у завданні</b></span><select id="per"><option>10</option><option>15</option><option>20</option><option>30</option></select></label></section>
+  <section><h2>Копія прогресу</h2><p class="soft" style="margin-top:6px"><span id="store"></span> Збережи копію у файл, щоб не втратити його, <span id="why">якщо зміниш телефон або очистиш браузер</span>.</p>
+    <div class="btns"><button class="ghost" id="exp">Зберегти копію</button><label class="ghost" for="imp" tabindex="0" role="button">Відновити з файлу</label><input type="file" id="imp" accept=".json,application/json" hidden></div><p class="soft" id="bk" role="status" style="margin-top:10px"></p></section>
+</div>
 </main>
-<script src="data.js"></script><script src="zeszyt.js"></script><script src="texts.js"></script><script src="pics.js"></script><script src="pics-zdania.js"></script><script src="core.js"></script><script src="app.js"></script>
+<div id="toast" role="status" hidden></div>
+<dialog id="zoom" aria-label="Малюнок на весь екран"></dialog>
+<script>
+// якщо якийсь файл не дійшов, кажемо про це, а не мовчимо
+let started = false;
+function lost() { if (started) return; document.getElementById("head").textContent = "Не все завантажилося"; document.getElementById("sub").textContent = "Перевір інтернет і спробуй ще раз. Прогрес на місці."; const b = document.getElementById("go"); b.textContent = "Спробувати ще раз"; b.onclick = () => location.reload(); }
+addEventListener("error", lost);
+</script>
+<script src="data.js" onerror="lost()"></script><script src="zeszyt.js" onerror="lost()"></script><script src="texts.js" onerror="lost()"></script><script src="pics.js" onerror="lost()"></script><script src="pics-zdania.js" onerror="lost()"></script><script src="core.js" onerror="lost()"></script><script src="vyt.js" onerror="lost()"></script><script src="app.js" onerror="lost()"></script>
 </body></html>

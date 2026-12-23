@@ -10,7 +10,7 @@ nieuprzejmy|неввічливий
 odpowiedzialny|відповідальний
 arogancki|зарозумілий
 nieufny|недовірливий|trust
-podejrzliwy|підозрілий, підозріливий|trust
+podejrzliwy|підозріливий (який нікому не вірить)|trust
 fałszywy|фальшивий, нещирий|false
 dwulicowy|дволикий|false
 =naiwny|наївний
@@ -432,7 +432,7 @@ gsyn|Granatowy ___ się z elegancją i spokojem.|kojarzy|pochodzi,pasuje,opisał
 gsyn|Granatowy dobrze ___ do wielu rzeczy.|pasuje|pochodzi,kojarzy,opisuje|pasować do + родовий.
 gsyn|Słowo „granatowy” ___ od owocu granatu.|pochodzi|pasuje,kojarzy,opisuje|pochodzić od + родовий.
 gasp|Codziennie ___ kawę rano. (ja: pić / wypić)|piję|wypiję,wypiłem,pił|codziennie = щодня, повторювана дія: недоконаний вид.
-gasp|Wczoraj ___ kawę z mlekiem i wyszedłem z domu. (ja: pić / wypić)|wypiłem/wypiłam|piję,wypiję,pić|Завершена дія в минулому: доконаний вид.
+gasp|Wczoraj ___ kawę z mlekiem i wyszedłem z domu. (ja: pić / wypić)|wypiłem|piję,wypiję,pić|Завершена дія в минулому: доконаний вид.
 gasp|Teraz mama ___ obiad. (gotować / ugotować)|gotuje|ugotuje,ugotowała,gotuję|teraz = дія триває зараз: недоконаний вид.
 gasp|Jutro ___ obiad dla rodziny. (ja: gotować / ugotować)|ugotuję|gotowałem,ugotowałem,ugotuje|Одна завершена дія в майбутньому: ugotuję.
 gasp|Zawsze ___ książki wieczorem. (ja: czytać / przeczytać)|czytam|przeczytam,przeczytałem,czyta|zawsze = звичка: недоконаний вид.

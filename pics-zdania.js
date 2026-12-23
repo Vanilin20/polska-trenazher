@@ -115,7 +115,7 @@ Niebo jest niebieskie i bezchmurne.|Небо блакитне й безхмар�
 Jest słoneczny dzień.|Сонячний день.
 Chyba jest lato.|Мабуть, літо.
 To wygląda jak Szwajcaria.|Це схоже на Швейцарію.
-Krowa wygląda na ciekawą.|Корова виглядає зацікавленою.
+Krowa wygląda na zaciekawioną.|Корова виглядає зацікавленою.
 Powietrze w górach jest świeże.|Повітря в горах свіже.
 Chciałbym / Chciałabym tam pojechać na wakacje.|Я хотів би / хотіла б поїхати туди на канікули.
 Myślę, że krowa je trawę na łące.|Думаю, що корова їсть траву на лузі.
@@ -160,7 +160,7 @@ W oddali widać wzgórze.|Вдалині видно пагорб.
 Na wzgórzu chyba jest zamek.|На пагорбі, мабуть, замок.
 Niebo jest szare.|Небо сіре.
 Niedawno padał deszcz.|Нещодавно йшов дощ.
-Jest późne popołudnie albo wieczór.|Пізній полудень або вечір.
+Jest późne popołudnie albo wieczór.|Пізнє пообіддя або вечір.
 Nie ma tu żadnych ludzi.|Тут немає жодних людей.
 Jest cicho i spokojnie.|Тихо й спокійно.
 To wygląda bardzo przytulnie.|Це виглядає дуже затишно.
@@ -312,7 +312,7 @@ W wodzie widać odbicie drzew.|У воді видно відображення �
 Woda jest spokojna.|Вода спокійна.
 Niebo jest ciemnoszare.|Небо темно-сіре.
 Chyba zaraz będzie padać.|Мабуть, зараз піде дощ.
-Jest późne popołudnie.|Пізній полудень.
+Jest późne popołudnie.|Пізнє пообіддя.
 Łabędzie są eleganckie.|Лебеді елегантні.
 Łabędzie mają długie szyje.|У лебедів довгі шиї.
 Może łabędzie szukają jedzenia.|Може, лебеді шукають їжу.
@@ -328,7 +328,7 @@ Na środku łąki leży dziewczyna.|Посередині лугу лежить �
 Dziewczyna ma na sobie czerwoną sukienkę.|На дівчині червона сукня.
 Ona ma krótkie czarne włosy.|У неї коротке чорне волосся.
 Dziewczyna leży na plecach.|Дівчина лежить на спині.
-Ręce ma szeroko otwarte.|Руки в неї широко розкинуті.
+Ręce ma szeroko rozłożone.|Руки в неї широко розкинуті.
 Ona nie ma butów.|Вона без взуття.
 Wokół niej rośnie wysoka trawa.|Навколо неї росте висока трава.
 Trawa jest zielona.|Трава зелена.
@@ -402,7 +402,7 @@ Na dole leży otwarta książka.|Унизу лежить розгорнута к
 Na książce leży liść dębu.|На книжці лежить дубовий листок.
 W wazonie są jesienne liście.|У вазі осіннє листя.
 Kolory są brązowe, pomarańczowe i zielone.|Кольори коричневі, помаранчеві й зелені.
-Chyba jest jesienne popołudnie.|Мабуть, осінній полудень.
+Chyba jest jesienne popołudnie.|Мабуть, осіннє пообіддя.
 Ktoś czyta książkę i pije kawę.|Хтось читає книжку й п'є каву.
 Wygląda to bardzo przytulnie.|Це виглядає дуже затишно.
 Też lubię pić kawę z czymś słodkim.|Я теж люблю пити каву з чимось солодким.
@@ -413,7 +413,7 @@ przejscie: `
 Na zdjęciu widzimy ulicę z góry.|На фото ми бачимо вулицю згори.
 Ludzie przechodzą przez przejście dla pieszych.|Люди переходять пішохідним переходом.
 Jedni idą w górę, inni w dół.|Одні йдуть угору, інші вниз.
-Jest tu około dwudziestu osób.|Тут близько двадцяти людей.
+Jest tu około piętnastu osób.|Тут близько п'ятнадцяти людей.
 Niektórzy mają plecaki.|Деякі мають рюкзаки.
 Kobieta w białym płaszczu niesie torbę.|Жінка в білому пальті несе сумку.
 Para idzie razem obok siebie.|Пара йде разом пліч-о-пліч.
