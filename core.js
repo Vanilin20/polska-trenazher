@@ -244,10 +244,13 @@ function clean(d) {
   for (const k of ["own", "desc"]) for (const [i, v] of obj(d?.[k])) if (isRow(v, 2) && typeof v[0] === "string") m[k][i] = v;
   for (const k of ["days", "news"]) for (const [i, v] of obj(d?.[k])) if (Number.isFinite(v)) m[k][i] = v;
   for (const [i, v] of obj(d?.log)) if (Array.isArray(v) && +i > 0) { const l = v.filter(x => LOGGED.includes(x)); if (l.length) m.log[i] = uniq(l); }
+  for (const [i, v] of obj(d?.cuts)) if (Array.isArray(v) && +i > 0) { const l = v.filter(x => typeof x === "string" && LOGGED.includes(x.split(":")[0])).slice(0, MAXCUT); if (l.length) m.cuts[i] = l; }
   if (isRow(d?.perDay, 2) && [10, 15, 20, 30].includes(d.perDay[0])) m.perDay = d.perDay;
   return m;
 }
-const fresh = () => ({v: 1, items: {}, off: {}, own: {}, days: {}, news: {}, log: {}, read: {}, pics: {}, desc: {}, perDay: [15, 0]});
+const fresh = () => ({v: 1, items: {}, off: {}, own: {}, days: {}, news: {}, log: {}, cuts: {}, read: {}, pics: {}, desc: {}, perDay: [15, 0]});
+// витинанки дня по черзі: за кожне закінчене завдання своя, "text:id" чи "pic:id" каже, за що саме
+const MAXCUT = 40, cutsAt = (S, d) => { const c = S.cuts[d] || [], had = new Set(c.map(x => x.split(":")[0])); return [...c, ...(S.log[d] || []).filter(x => !had.has(x))]; };
 // items: id -> [рівень, день повторення, помилки, час]; off: id -> [0|1, час]; own: pl -> [ua | "", час]
 function grade(S, id, res) {
   const t = today(), o = S.items[id], [box, due, bad] = o || [0, t, 0];
@@ -265,6 +268,7 @@ function merge(a, b) {
   for (const k of ["items", "off", "own", "read", "pics", "desc"]) m[k] = last(a[k], b[k]);
   for (const k of ["days", "news"]) m[k] = max(a[k], b[k]);
   for (const s of [a.log, b.log]) for (const d in s || {}) m.log[d] = uniq([...(m.log[d] || []), ...s[d]]);
+  for (const s of [a.cuts, b.cuts]) for (const d in s || {}) if (s[d].length > (m.cuts[d]?.length || 0)) m.cuts[d] = s[d];
   m.perDay = (b.perDay || [15, 0])[1] > (a.perDay || [15, 0])[1] ? b.perDay : a.perDay || m.perDay;
   return m;
 }
@@ -339,4 +343,4 @@ function textMap(form) {
   const r = W.find(i => norm(i.pl) === w) || W.find(i => FORMS.get(w) === i.pl) || W.find(i => formOf(w, norm(i.pl))) || null;
   LEMMA.set(w, r); return r;
 }
-if (typeof module !== "undefined") module.exports = {ITEMS, TOPICS, ALLTEXTS, TYPES, ask, check, grade, merge, mixPick, wordPick, warmup, dueWords, clean, nextIn, example, textMap, suggest, textWords, pickText, pickPic, usedHint, PICL, pool, fresh, today};
+if (typeof module !== "undefined") module.exports = {cutsAt, ITEMS, TOPICS, ALLTEXTS, TYPES, ask, check, grade, merge, mixPick, wordPick, warmup, dueWords, clean, nextIn, example, textMap, suggest, textWords, pickText, pickPic, usedHint, PICL, pool, fresh, today};

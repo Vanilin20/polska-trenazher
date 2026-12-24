@@ -56,24 +56,32 @@ async function connect() {
 /* ---------- витинанки ---------- */
 const words_ = () => pool(S).filter(i => i.kind === "word");
 const done_ = d => S.log[d]?.length || 0, calm = matchMedia("(prefers-reduced-motion:reduce)"), cnv = () => document.createElement("canvas");
-// колір і візерунок кожного шару залежать лише від дня
-const look = (d, i) => [d * 3 + i, i === 2 ? "--c3" : "--c" + (d * 7 % 5 % 3 + i) % 3];
-const layers = d => [...Array(Math.min(3, done_(d)))].map((_, i) => look(d, i));
-const slot = mode => { const l = S.log[today()] || [], i = l.indexOf(mode); return Math.min(2, i < 0 ? l.length : i); };
+// вигляд залежить лише від дня й від того, котра це витинанка за день, тому не повторюється
+const look = (d, i, k = 0) => [(d * 40 + i) * 3 + k, VYT.paper(d, i, k)];
+const got = d => cutsAt(S, d).length, run = d => { let n = 0; while (done_(d - n)) n++; return n; };
+// третя за день має два шари, а сьомий день поспіль дає три
+const layers = (d, i = 0) => [...Array(!i && run(d) && run(d) % 7 === 0 ? 3 : i % 3 === 2 ? 2 : 1)].map((_, k) => look(d, i, k));
+const allCuts = () => allDays().flatMap(d => cutsAt(S, d).map((x, i) => ({d, i, x})));
+const nCuts = n => pl3(n, "витинанка", "витинанки", "витинанок");
+// текст зараховано ще до слів із нього, тож далі ріжемо ту саму витинанку
+const lastText = l => l.map(x => x.startsWith("text")).lastIndexOf(true);
+const slot = s => { const l = cutsAt(S, today()); return Math.min(MAXCUT - 1, s?.mode === "text" && s.q && !s.then ? Math.max(0, lastText(l)) : l.length); };
+const cutName = x => { const [m, id] = x.split(":"), o = id && (m === "text" ? ALLTEXTS : PICL).find(o => o.id == id); return o ? `«${o.t}»` : INFO[m][0]; };
 function streak() { let d = today(), n = 0; if (!done_(d)) d--; while (done_(d)) { n++; d--; } return n; }
 const allDays = () => Object.keys(S.log).map(Number).filter(done_).sort((a, b) => a - b);
 function best() { let m = 0, n = 0, p = 0; for (const d of allDays()) { n = d === p + 1 ? n + 1 : 1; p = d; m = Math.max(m, n); } return m; }
 const nDays = n => pl3(n, "день", "дні", "днів");
 // скільки вже вирізано: розминка дає першу половину, саме завдання другу
 let base = 0;
-const cutsOf = s => Math.floor(VYT.size(look(today(), slot(s.mode))[0]) * ((s.b || 0) + (s.then ? .5 : 1 - (s.b || 0)) * (s.n ? s.done / s.n : 0)) + 1e-6);
+const cutsOf = s => Math.floor(VYT.size(look(today(), slot(s))[0]) * ((s.b || 0) + (s.then ? .5 : 1 - (s.b || 0)) * (s.n ? s.done / s.n : 0)) + 1e-6);
 // стіна: найновіша найбільша, решта стають, де є місце
 function wall() {
   const W = $("wall"), w = W.clientWidth, h = W.clientHeight; if (!w || !h) return;
-  const days = allDays().reverse().slice(0, 14), put = [], big_ = Math.min(h * .72, w * .46), key = [w, h, days.map(d => d + ":" + done_(d)), matchMedia("(prefers-color-scheme:dark)").matches].join();
+  const days = allCuts().reverse().slice(0, 14), put = [], big_ = Math.min(h * .72, w * .46), key = [w, h, days.map(c => c.d + ":" + c.i + ":" + layers(c.d, c.i).length), matchMedia("(prefers-color-scheme:dark)").matches].join();
   if (W.dataset.key === key) return; W.dataset.key = key; $$("canvas", W).forEach(c => c.remove());
   const ghosts = days.length < 4 ? 4 - days.length : 0;
-  [...days, ...[...Array(ghosts)].map((_, i) => -i - 1)].forEach((d, n) => {
+  [...days, ...[...Array(ghosts)].map((_, i) => -i - 1)].forEach((o, n) => {
+    const d = o.d ? o.d * 40 + o.i : o;
     const r = VYT.rng(Math.abs(d) * 31 + 7), s = Math.round(big_ * [1, .84, .72, .78, .62, .7, .56][n] || big_ * (.5 + r() * .16)); r(); r();
     let at = null, m = 1e9;
     for (let k = 0; k < 260; k++) {
@@ -82,9 +90,9 @@ function wall() {
       const v = Math.hypot(cx - w * .56, (cy - h * .46) * 1.2); if (v < m) { m = v; at = [cx, cy, s, x, y]; }
     }
     if (!at) return; put.push(at);
-    const c = cnv(); d < 0 ? VYT.outline(c, s, [20446, 20458, 20450, 20455][-d - 1], "--edge") : VYT.full(c, s, layers(d)); c.style.left = at[3] + "px"; c.style.top = at[4] + "px"; W.append(c);
+    const c = cnv(); d < 0 ? VYT.outline(c, s, [20446, 20458, 20450, 20455][-d - 1] * 120, "--edge") : VYT.full(c, s, layers(o.d, o.i)); c.style.left = at[3] + "px"; c.style.top = at[4] + "px"; W.append(c);
   });
-  W.setAttribute("role", "group"); W.setAttribute("aria-label", days.length ? `Стіна: ${pl3(allDays().length, "витинанка", "витинанки", "витинанок")}` : "Стіна поки порожня");
+  W.setAttribute("role", "group"); W.setAttribute("aria-label", days.length ? `Стіна: ${nCuts(allCuts().length)}` : "Стіна поки порожня");
 }
 // складений папір над питанням займає лише вільне місце, а з відкритою клавіатурою зникає
 const PAPER = '<div class="paper" id="paper" aria-hidden="true"></div>';
@@ -96,7 +104,7 @@ function paper(max = 300, dock = 250) {
     if (h < 90) { B.dataset.h = 0; return; } B.hidden = false; B.dataset.h = Math.floor(h);
   }
   const h = +B.dataset.h; if (!h) return;
-  const [seed, col] = look(today(), slot(sess.mode)), k = cutsOf(sess), old = sess.cut ?? k; sess.cut = k;
+  const [seed, col] = look(today(), slot(sess)), k = cutsOf(sess), old = sess.cut ?? k; sess.cut = k;
   const c = cnv(); VYT.fold(c, h, seed, col, k); B.replaceChildren(c);
   if (k > old && !calm.matches) for (let i = old; i < k; i++) { // вирізаний шматок падає
     const f = cnv(); f.className = "off"; VYT.fold(f, h, seed, col, 0, i); B.append(f);
@@ -131,13 +139,15 @@ function home() {
   const plan = (w ? `${nWords(w)} на повторення, потім ` : "") + (k === "text" ? `«${pickText(S).t}»` : INFO[k][2]);
   $("sub").textContent = T ? (T.q ? `Зупинка на ${T.done + 1} з ${T.n}.` : "Завдання не закінчене.") : did.length ? `Хочеш ще? Наступне завдання: ${INFO[k][1].toLowerCase()}.` : big(plan) + ".";
   $("go").textContent = T ? "Продовжити" : did.length ? "Зробити ще" : "Почати"; $("go").onclick = () => T ? resume(T) : practice(k);
-  const n = streak(), all = allDays().length, m = T ? T.mode : k;
-  $("tag").hidden = !all; $("tag").textContent = n > 1 ? `${nDays(n)} поспіль` : pl3(all, "витинанка", "витинанки", "витинанок"); wall();
-  VYT.fold($("lead"), 124, ...look(t, slot(m)), T ? cutsOf(T) : 0); widgetSoon();
+  const n = streak(), all = allCuts().length;
+  $("tag").hidden = !all; $("tag").textContent = n > 1 ? `${nDays(n)} поспіль` : nCuts(all); wall();
+  VYT.fold($("lead"), 124, ...look(t, slot(T)), T ? cutsOf(T) : 0); widgetSoon();
   $("modes").innerHTML = GROUPS.map(([g, l]) => `<dt>${g}</dt><dd>${l.map(x => `<button data-m="${x}" ${did.includes(x) ? `class="done" aria-label="${INFO[x][1]}, сьогодні зроблено"` : ""}><span>${INFO[x][1]}</span>${did.includes(x) ? icon("ok") : ""}</button>`).join("")}</dd>`).join("");
 }
 $("modes").onclick = e => { const b = e.target.closest("[data-m]"); if (b) practice(b.dataset.m); };
 function log(k) { if (!LOGGED.includes(k)) return; const t = today(); S.log[t] = uniq([...(S.log[t] || []), k]); save(); }
+// нова витинанка за закінчене завдання
+function grant(x) { const t = today(), l = cutsAt(S, t); if (l.length < MAXCUT) S.cuts[t] = [...l, x]; log(x.split(":")[0]); }
 
 /* ---------- вхід і вихід із завдання ---------- */
 const inPlay = () => { try { return !!history.state?.play; } catch { return false; } };
@@ -338,18 +348,22 @@ function swipe(el, go) {
 }
 
 /* ---------- фінал ---------- */
-// зараховує завдання й розгортає папір; завдання того ж дня лягають шарами
+// зараховує завдання й розгортає папір; кожне завдання дає свою
 function reward(mode, text, extra = "", more = ["Ще раз", () => practice(mode, true)], was = win(mode)) {
-  const t = today(), l = layers(t), n = streak(), fresh_ = was.add, size = Math.round(Math.min(430, $("play").clientWidth * .96 || 370, innerHeight * .46));
+  const l = layers(was.d, was.i), n = streak(), fresh_ = was.add, size = Math.round(Math.min(430, $("play").clientWidth * .96 || 370, innerHeight * .46));
   sess = {};
-  $("play").className = ""; $("play").innerHTML = `<div></div><div class="stage fin"><div class="new" style="--s:${size}px" aria-hidden="true"><canvas id="fb"></canvas></div><h1 id="ask" tabindex="-1">${was.first ? n > 1 ? `${nDays(n)} поспіль` : "Витинанка готова" : fresh_ ? "Ще один шар" : "Готово"}</h1><p>${text}</p>${extra}</div>
+  $("play").className = ""; $("play").innerHTML = `<div></div><div class="stage fin"><div class="new" style="--s:${size}px" aria-hidden="true"><canvas id="fb"></canvas></div><h1 id="ask" tabindex="-1">${was.first ? n > 1 ? `${nDays(n)} поспіль` : "Витинанка готова" : fresh_ ? l.length > 1 ? "Ще одна, двошарова" : "Ще одна витинанка" : "Готово"}</h1><p>${text}</p>${extra}</div>
     <div class="dock"><div class="two"><button class="ghost" id="more">${more[0]}</button><button class="main" id="back">${fresh_ ? "На стіну" : "Готово"}</button></div></div>`;
   scrollTo(0, 0); $("ask").focus({preventScroll: true}); $("more").onclick = more[1]; $("back").onclick = quit;
   const c = $("fb"), t0 = performance.now(), step = now => { const x = Math.min(1, Math.max(0, now - t0 - 250) / 1000); if (!c.isConnected) return; VYT.full(c, size, l, 1 - (1 - x) ** 3); if (x < 1) requestAnimationFrame(step); };
   if (fresh_ && !calm.matches) { VYT.full(c, size, l, 0); requestAnimationFrame(step); } else VYT.full(c, size, l);
   push(); widgetSoon();
 }
-function win(mode) { const l = S.log[today()] || [], r = {first: !l.length, add: !l.includes(mode) && l.length < 3}; log(mode); return r; }
+function win(mode, id) {
+  const d = today(), l = cutsAt(S, d), n = l.length, had = mode === "text" ? lastText(l) : -1;
+  if (had >= 0) return {d, i: had, first: !had, add: true};
+  grant(id ? mode + ":" + id : mode); return {d, i: Math.min(n, MAXCUT - 1), first: !n, add: n < MAXCUT};
+}
 function finish() {
   const {bad, mode, right, almost, n} = sess; write(TASK, null);
   const row = i => `<div class="li"><b lang="pl">${esc(i.pl || i.name)}</b><span>${esc(i.ua || "")}</span></div>`;
@@ -422,7 +436,7 @@ function reading(x) {
     };
   };
   const done = () => {
-    S.read[x.id] = [(S.read[x.id]?.[0] || 0) + 1, Date.now()]; log("text");
+    S.read[x.id] = [(S.read[x.id]?.[0] || 0) + 1, Date.now()]; grant("text:" + x.id);
     const W = textWords(x), first = shuffle([...tapped]).filter(i => active(S, i)).slice(0, 8), more = wordPick(S, W.filter(i => active(S, i) && !tapped.has(i)), 8 - first.length), l = shuffle([...first, ...more]);
     base = .5; if (l.length) start(l, "text"); else quit();
   };
@@ -446,7 +460,7 @@ function picture(x) {
   const keepText = () => { clearTimeout(dt); const v = D.value.trim(); if (!v || v === S.desc[x.id]?.[0]) return void write(draft, null); if (done) { S.desc[x.id] = [v, Date.now()]; save(); write(draft, null); } else write(draft, D.value); };
   D.oninput = () => { mark(); clearTimeout(dt); dt = setTimeout(keepText, 300); }; mark(); stopKeep = () => { keepText(); stopKeep = () => {}; };
   $("quit").onclick = quit;
-  $("shot").onclick = () => { const Z = $("zoom"); Z.innerHTML = `<button aria-label="Закрити малюнок"><img src="${esc(x.img)}" alt=""></button>`; Z.firstChild.onclick = () => Z.close(); Z.showModal(); };
+  $("shot").onclick = () => { const Z = $("zoom"); Z.className = ""; Z.setAttribute("aria-label", "Малюнок на весь екран"); Z.innerHTML = `<button aria-label="Закрити малюнок"><img src="${esc(x.img)}" alt=""></button>`; Z.firstChild.onclick = () => Z.close(); Z.showModal(); };
   $("hints").onclick = e => { const b = e.target.closest("button"); if (!b) return; const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", on); b.textContent = on ? `${b.dataset.pl} – ${b.dataset.ua}` : b.dataset.pl; };
   $("zd").onclick = e => { const b = e.target.closest("button"); if (b) { const s = b.querySelector("small"); s.hidden = !s.hidden; b.setAttribute("aria-expanded", !s.hidden); } };
   $("tr").onclick = () => { const on = $("tr").getAttribute("aria-pressed") !== "true"; $("tr").setAttribute("aria-pressed", on); $("tr").textContent = on ? "Сховати переклад" : "Показати весь переклад"; $$("#zd button").forEach(b => { b.querySelector("small").hidden = !on; b.setAttribute("aria-expanded", on); }); };
@@ -455,7 +469,7 @@ function picture(x) {
   $("chk").onclick = () => {
     if (D.value.trim().split(/\s+/).length < 4) { $("out").hidden = false; $("out").textContent = "Напиши хоча б одне-два речення."; D.focus(); return; }
     done = true; keepText(); if (!S.desc[x.id]) S.desc[x.id] = [D.value.trim(), Date.now()];
-    S.pics[x.id] = [(S.pics[x.id]?.[0] || 0) + 1, Date.now()]; was = win("pic"); write(TASK, null); sess = {}; write(draft, null);
+    S.pics[x.id] = [(S.pics[x.id]?.[0] || 0) + 1, Date.now()]; was = win("pic", x.id); write(TASK, null); sess = {}; write(draft, null);
     $("out").hidden = true; $("dl").textContent = "Збережено. Можна виправляти далі."; $("chk").hidden = true; $("end").hidden = $("seg").hidden = false; tab(true); $("tEx").focus({preventScroll: true});
   };
   $("copy").onclick = async () => { const t = `${x.t}\n${D.value.trim()}`; try { await navigator.clipboard.writeText(t); } catch { tab(false); D.select(); document.execCommand("copy"); } $("copy").textContent = "Скопійовано"; };
@@ -527,15 +541,16 @@ $("addF").onsubmit = e => {
 /* ---------- прогрес ---------- */
 let months = 2;
 function progress() {
-  const t = today(), W = words_(), solid = W.filter(i => S.items[i.id]?.[0] >= SOLID).length, seen = W.filter(i => S.items[i.id]).length, n = streak(), all = allDays();
+  const t = today(), W = words_(), solid = W.filter(i => S.items[i.id]?.[0] >= SOLID).length, seen = W.filter(i => S.items[i.id]).length, n = streak(), all = allCuts();
   $("pHead").textContent = n > 1 ? `${nDays(n)} поспіль` : "Стіна витинанок";
-  $("pSub").textContent = !all.length ? "Закінчи завдання, і тут з'явиться перша." : `Усього ${pl3(all.length, "витинанка", "витинанки", "витинанок")}, найдовше поспіль ${nDays(best())}. Кілька завдань за день лягають шарами.`;
-  const now = new Date(t * DAY), first = all.length ? new Date(all[0] * DAY) : now, span = (now.getUTCFullYear() - first.getUTCFullYear()) * 12 + now.getUTCMonth() - first.getUTCMonth() + 1;
+  $("pSub").textContent = !all.length ? "Закінчи завдання, і тут з'явиться перша." : `Усього ${nCuts(all.length)}, найдовше поспіль ${nDays(best())}. Третя за день має два шари, а кожен сьомий день поспіль дає тришарову.`;
+  const now = new Date(t * DAY), first = all.length ? new Date(all[0].d * DAY) : now, span = (now.getUTCFullYear() - first.getUTCFullYear()) * 12 + now.getUTCMonth() - first.getUTCMonth() + 1;
   $("cal").innerHTML = [...Array(Math.min(months, span))].map((_, k) => {
     const a = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - k, 1) / DAY, z = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - k + 1, 1) / DAY, name = new Date(a * DAY).toLocaleDateString("uk", {month: "long", year: "numeric", timeZone: "UTC"}).replace(" р.", "");
-    return `<div class="mon"><h3>${big(name)}</h3><div class="cal">${["пн", "вт", "ср", "чт", "пт", "сб", "нд"].map(d => `<span aria-hidden="true">${d}</span>`).join("")}${"<b></b>".repeat((a + 3) % 7)}${[...Array(z - a)].map((_, i) => { const d = a + i, c = done_(d); return `<i role="img" ${c ? `data-d="${d}"` : ""} class="${c ? "on" : ""} ${d === t ? "now" : ""}" aria-label="${new Date(d * DAY).toLocaleDateString("uk", {day: "numeric", month: "long", timeZone: "UTC"})}${c ? `, завдань: ${c}` : ""}">${c ? "" : i + 1}</i>`; }).join("")}</div></div>`;
+    return `<div class="mon"><h3>${big(name)}</h3><div class="cal">${["пн", "вт", "ср", "чт", "пт", "сб", "нд"].map(d => `<span aria-hidden="true">${d}</span>`).join("")}${"<b></b>".repeat((a + 3) % 7)}${[...Array(z - a)].map((_, i) => { const d = a + i, c = done_(d) && got(d); return `<i role="img" ${c ? `data-d="${d}"` : ""} class="${c ? "on" : ""} ${d === t ? "now" : ""}" aria-label="${new Date(d * DAY).toLocaleDateString("uk", {day: "numeric", month: "long", timeZone: "UTC"})}${c ? `, завдань: ${c}` : ""}">${c ? "" : i + 1}</i>`; }).join("")}</div></div>`;
   }).join("");
   const s = Math.floor(($("cal").clientWidth || 340) / 7 - 4); $$("[data-d]", $("cal")).forEach(e => e.append(VYT.full(cnv(), s, layers(+e.dataset.d))));
+  coll(all);
   $("older").hidden = span <= months; $("older").onclick = () => { months += 3; progress(); };
   $("wHead").textContent = `${nWords(solid)} закріплено`;
   const P = [["s1", "Закріплено", solid], ["s2", "Вчу", seen - solid], ["s3", "Ще попереду", W.length - seen]];
@@ -543,6 +558,17 @@ function progress() {
   $("leg").innerHTML = P.map(([c, l, n]) => `<li><i class="${c}"></i>${l}<b>${n}</b></li>`).join("") + `<li style="margin-top:6px">Пора повторити<b>${dueWords(S).length}</b></li>`;
   if (PHONE) phoneUi(); else { $("at").value = read("polska-time") || "19:00"; remind(); }
   $("per").value = per(); $("store").textContent = where; backupHint();
+}
+let nColl = 16;
+function coll(all) {
+  const B = $("coll"), l = all.reverse(), on = d => new Date(d * DAY).toLocaleDateString("uk", {day: "numeric", month: "long", timeZone: "UTC"}); $("collS").hidden = !l.length; if (!l.length) return;
+  B.innerHTML = l.slice(0, nColl).map((c, k) => `<button data-k="${k}" aria-label="${esc(cutName(c.x))}, ${on(c.d)}"></button>`).join("");
+  const s = Math.floor(B.firstChild.clientWidth || 80) - 6; $$("button", B).forEach((b, k) => b.append(VYT.full(cnv(), s, layers(l[k].d, l[k].i))));
+  B.onclick = e => {
+    const b = e.target.closest("button"); if (!b) return; const c = l[b.dataset.k], Z = $("zoom"); Z.className = "vy"; Z.setAttribute("aria-label", "Витинанка"); Z.innerHTML = `<button aria-label="Закрити"><span></span><b>${esc(cutName(c.x))}</b><small>${on(c.d)}</small></button>`;
+    Z.querySelector("span").append(VYT.full(cnv(), Math.min(innerWidth * .92, innerHeight * .66, 560), layers(c.d, c.i))); Z.firstChild.onclick = () => Z.close(); Z.showModal();
+  };
+  $("moreC").hidden = l.length <= nColl; $("moreC").onclick = () => { nColl += 32; coll(allCuts()); };
 }
 /* нагадування живе в календарі телефона: апці для цього не треба ні сервера, ні дозволів */
 function remind() {
@@ -577,7 +603,7 @@ navigator.storage?.persist?.().catch(() => {});
 function phoneUi() {
   const s = phone(), off = s.time && !s.allowed; $("remP").hidden = false; $("remW").hidden = true; $("pinB").hidden = !s.pin; $("why").textContent = "якщо зміниш телефон або видалиш застосунок";
   if (s.time) $("at2").value = s.time;
-  $("remT").textContent = off || s.denied ? "Телефон не показує сповіщення від цього застосунку. Дозволь їх у налаштуваннях." : s.time ? `Щодня о ${s.time}, якщо завдання ще не зроблено.` : "Раз на день, якщо завдання ще не зроблено.";
+  $("remT").textContent = off || s.denied ? "Телефон не показує сповіщення від цього застосунку. Дозволь їх у налаштуваннях." : s.time ? `Щодня о ${s.time}, якщо завдання ще не зроблено.${s.time <= "20:30" ? " О 21:30 ще раз, якщо стрік під загрозою." : ""}` : "Пацєтко покличе, якщо завдання ще не зроблено. Після твого завдання мовчить.";
   $("rem").textContent = off || s.denied ? "Налаштування" : s.time ? "Вимкнути" : "Увімкнути";
 }
 $("rem").onclick = () => { const s = phone(); if ((s.time && !s.allowed) || s.denied) PHONE.settings(); else PHONE.remind(s.time ? "" : $("at2").value || "19:00"); phoneUi(); };
@@ -587,37 +613,13 @@ $("pin").onclick = () => PHONE.pin();
 window.phoneBack = () => { if (!$("progV").hidden) phoneUi(); };
 window.phoneSaved = ok => { if (ok) { write("polska-backup", Date.now()); backupHint(); } else $("bk").textContent = "Копію не збережено."; };
 
-/* віджет малюємо наперед: на сьогодні, на завтра і на пізніше, бо телефон міняє його без апки */
-const INKS = {"--c0": "#cb0a26", "--c1": "#ef4a12", "--c2": "#8a0f2e", "--c3": "#fff"}, ink = ([seed, c]) => [seed, INKS[c]];
-function plates() {
-  const t = today(), T = lastTask(), n = streak(), k = suggest(S), m = T ? T.mode : k, row = n > 1 ? `${nDays(n)} поспіль` : "", note = x => big(x === "text" ? `«${pickText(S).t}»` : INFO[x][2]) + ".";
-  const later = d => ({title: INFO[k][0], note: note(k), sub: "Папір складено", art: ["fold", ink(look(d, 0)), 0]});
-  return [done_(t) ? {title: row || "Витинанка готова", note: "", sub: "Сьогодні зроблено", done: 1, art: ["full", layers(t).map(ink)]} : {title: INFO[m][0], note: note(m), sub: row || "Папір складено", art: ["fold", ink(look(t, slot(m))), T ? cutsOf(T) : 0]},
-    {...later(t + 1), ...(done_(t) && row ? {sub: row} : {})}, later(t + 2)];
-}
-function plate(p, wide) {
-  const c = cnv(), g = c.getContext("2d"), W = c.width = wide ? 960 : 480, H = c.height = 480, a = cnv(), tw = wide ? 456 : 440;
-  // назва у два рядки, якщо в один не влазить
-  const words = p.title.split(" "), font = s => g.font = `400 ${s}px "Dela Gothic One",sans-serif`; let size = wide ? 62 : 46, rows;
-  for (; size > 26; size -= 2) {
-    font(size); const w = s => g.measureText(s).width; rows = [p.title];
-    if (w(p.title) > tw) rows = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")]).sort((x, y) => Math.max(...x.map(w)) - Math.max(...y.map(w)))[0] || rows;
-    if (Math.max(...rows.map(w)) <= tw) break;
-  }
-  const sub = wide ? 38 : 32, th = rows.length * size * 1.12 + sub * 1.35, box = wide ? 440 : H - 36 - th - 14;
-  if (p.art[0] === "full") VYT.full(a, box / dprs(), p.art[1]); else VYT.fold(a, box / dprs(), ...p.art[1], p.art[2]);
-  const ah = box, aw = a.width / a.height * ah; g.shadowColor = "rgba(53,0,12,.33)"; g.shadowBlur = 8; g.shadowOffsetY = 6;
-  g.drawImage(a, (wide ? 240 : W / 2) - aw / 2, wide ? 20 : 18, aw, ah); g.shadowColor = "transparent";
-  g.fillStyle = "#35000c"; g.textAlign = wide ? "left" : "center"; g.textBaseline = "alphabetic"; const x = wide ? 484 : W / 2; let y = (wide ? (H - th) / 2 : H - 18 - th) + size * .86;
-  font(size); for (const r of rows) { g.fillText(r, x, y); y += size * 1.12; }
-  g.font = `500 ${sub}px Onest,sans-serif`; g.fillText(p.sub, x, y - size * .86 + sub + 6); return c;
-}
-const dprs = () => Math.min(3, window.devicePixelRatio || 1);
+/* віджет і сповіщення малює сам телефон (android/src): ми лише кажемо, який стрік, завдання й сьогоднішня витинанка */
+const INKS = ["#cb0a26", "#1d3fc4", "#ef4a12", "#0a7a4a", "#6b21b8", "#ffc400", "#8a0f2e", "#00788a", "#c4107f", "#1a2560"], ink = ([seed, c]) => [seed, INKS[c.slice(3)]];
 let wKey = "", wT = 0;
-async function widget() {
-  const p = plates(), key = JSON.stringify([today(), p]); if (!PHONE || key === wKey) return; wKey = key;
-  const all = p.map(x => x.title + x.sub).join(""); await Promise.all([document.fonts.load('400 40px "Dela Gothic One"', all), document.fonts.load("500 40px Onest", all)]).catch(() => {});
-  PHONE.widget(JSON.stringify({day: today(), states: p.map(x => ({title: x.title, sub: x.sub, note: x.note, done: !!x.done, s: plate(x, false).toDataURL(), w: plate(x, true).toDataURL()}))}));
+function widget() {
+  if (!PHONE) return; const t = today(), done = done_(t) > 0, T = lastTask(), m = T ? T.mode : suggest(S), x = m === "text" && (ALLTEXTS.find(x => x.id === T?.id) || pickText(S));
+  const p = {day: t, done, n: streak(), task: INFO[m][0].toLowerCase() + (x ? ` «${x.t}»` : "")}, key = JSON.stringify([p, got(t)]); if (key === wKey) return; wKey = key;
+  PHONE.widget(JSON.stringify({...p, cut: done ? VYT.full(cnv(), 200, layers(t, got(t) - 1).map(ink)).toDataURL() : ""}));
 }
 const widgetSoon = () => { if (PHONE) { clearTimeout(wT); wT = setTimeout(widget, 500); } };
 

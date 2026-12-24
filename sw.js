@@ -1,6 +1,6 @@
 // Апка без інтернету. Код беремо свіжий, а якщо мережі немає або вона повільна – збережений.
 // Нові файли сюди дописувати не треба: усе, що відкривалося, зберігається саме.
-const C = "polska-3", CORE = ["./", "index.html", "data.js", "zeszyt.js", "texts.js", "pics.js", "pics-zdania.js", "core.js", "vyt.js", "app.js", "manifest.webmanifest", "icon-192.png"];
+const C = "polska-5", CORE = ["./", "index.html", "data.js", "zeszyt.js", "texts.js", "pics.js", "pics-zdania.js", "core.js", "vyt.js", "app.js", "manifest.webmanifest", "icon-192.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(C).then(c => c.addAll(CORE)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith("polska-") && k !== C) await caches.delete(k);

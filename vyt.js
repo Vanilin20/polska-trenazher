@@ -11,34 +11,54 @@ const VYT = (() => {
     tulip: (w, h) => `M0 ${h / 2}C${w * .66} ${h * .3} ${w * .62} ${-h * .1} ${w * .5} ${-h / 2}L${w * .2} ${-h * .12}L0 ${-h / 2}L${-w * .2} ${-h * .12}L${-w * .5} ${-h / 2}C${-w * .62} ${-h * .1} ${-w * .66} ${h * .3} 0 ${h / 2}Z`,
     dot: w => `M${w / 2} 0A${w / 2} ${w / 2} 0 1 1 ${-w / 2} 0A${w / 2} ${w / 2} 0 1 1 ${w / 2} 0Z`
   };
-  const memo = new Map();
+  Object.assign(M, {
+    star: (w, h) => `M0 ${-h / 2}L${w * .16} ${-h * .14}L${w / 2} 0L${w * .16} ${h * .14}L0 ${h / 2}L${-w * .16} ${h * .14}L${-w / 2} 0L${-w * .16} ${-h * .14}Z`,
+    moon: (w, h) => `M${-w / 2} ${-h * .3}Q0 ${h * .95} ${w / 2} ${-h * .3}Q0 ${h * .3} ${-w / 2} ${-h * .3}Z`,
+    bell: (w, h) => `M0 ${-h / 2}C${w * .5} ${-h / 2} ${w * .3} ${h * .1} ${w / 2} ${h * .3}Q${w * .25} ${h * .5} 0 ${h * .3}Q${-w * .25} ${h * .5} ${-w / 2} ${h * .3}C${-w * .3} ${h * .1} ${-w * .5} ${-h / 2} 0 ${-h / 2}Z`,
+    // пташка дивиться вбік, хвіст угору
+    bird: (w, h) => `M${-w / 2} ${-h * .12}L${-w * .3} ${-h * .3}Q${-w * .12} ${-h * .42} ${-w * .02} ${-h * .12}Q${w * .2} ${-h * .1} ${w / 2} ${-h / 2}Q${w * .5} ${h * .32} 0 ${h * .42}Q${-w * .32} ${h * .36} ${-w * .3} ${-h * .04}Z`
+  });
+  // перемішане коло: сусідні дні не повторюються, а однакове трапляється лише через n днів
+  function cycle(d, n, salt) {
+    const mix = c => { const r = rng(c * 104729 % 2147483000 + salt), a = [...Array(n).keys()]; for (let i = 0; i < 5; i++) r(); for (let i = n - 1; i > 0; i--) { const k = r() * (i + 1) | 0; [a[i], a[k]] = [a[k], a[i]]; } return a; };
+    const c = Math.floor(d / n), k = d - c * n, now = mix(c); if (now[0] === mix(c - 1)[n - 1]) [now[0], now[1]] = [now[1], now[0]]; return now[k];
+  }
+  const RIMS = ["petal", "heart", "tulip", "scallop", "star", "twin", "fan", "bell"], memo = new Map();
+  // seed = (день * 40 + котра за день) * 3 + шар
   function plan(seed) {
     if (memo.has(seed)) return memo.get(seed);
     const r = rng(seed * 7919 % 2147483646 + 1); for (let i = 0; i < 6; i++) r();
-    const pick = a => a[r() * a.length | 0], N = pick([6, 7, 8, 8, 9, 10]), rim = pick(["petal", "petal", "heart", "tulip", "scallop"]), c = rim === "scallop" ? 82 : pick([54, 60, 66]), ch = c * TAU / N, o = 100 - c;
-    const body = [P(M.dot(c * 2))], cuts = [];
-    if (rim === "petal") body.push(P(M.drop(ch * 1.2, o * 1.9), {r: 100 - o * .95}), P(M.leaf(ch * .5, o * 1.2), {r: c + o * .2, off: .5}));
-    if (rim === "heart") body.push(P(M.heart(ch * 1.3, o * 1.75), {r: 102 - o * .86}), P(M.leaf(ch * .5, o * 1.3), {r: c + o * .3, off: .5}));
-    if (rim === "tulip") body.push(P(M.tulip(ch * 1.02, o * 1.45), {r: 100 - o * .72}), P(M.drop(ch * .55, o * 1.25), {r: c + o * .25, off: .5}));
+    const no = Math.floor(seed / 3), day = Math.floor(no / 40), pick = a => a[r() * a.length | 0], rim = RIMS[(cycle(day, 8, 11) + no % 40 * 3 + seed % 3 * 3) % 8], N = pick({fan: [6, 7, 8], twin: [5, 6, 7, 8], star: [6, 8, 9, 10, 12], bell: [6, 7, 8, 9]}[rim] || [5, 6, 7, 8, 9, 10]);
+    const c = rim === "scallop" ? 82 : pick(N < 7 ? [46, 52, 58] : [54, 60, 66]), ch = c * TAU / N, o = 100 - c, W = Math.min(ch, o * 2.1), body = [P(M.dot(c * 2))], cuts = [];
+    if (rim === "petal") body.push(P(M.drop(W * 1.2, o * 1.9), {r: 100 - o * .95}), P(M.leaf(ch * .5, o * 1.2), {r: c + o * .2, off: .5}));
+    if (rim === "heart") body.push(P(M.heart(W * 1.25, o * 1.75), {r: 102 - o * .86}), P(M.leaf(ch * .5, o * 1.3), {r: c + o * .3, off: .5}));
+    if (rim === "tulip") body.push(P(M.tulip(W * 1.02, o * 1.45), {r: 100 - o * .72}), P(M.drop(ch * .55, o * 1.25), {r: c + o * .25, off: .5}));
+    if (rim === "star") body.push(P(M.dia(W * 1.05, o * 2.3), {r: 100 - o * 1.15}), P(M.dia(ch * .6, o * 1.9), {r: c + o * .1, off: .5}));
+    if (rim === "twin") body.push(...[-1, 1].map(z => P(M.drop(W * .62, o * 1.75), {r: 100 - o * .88, off: z * .17, tilt: z * -.1})), P(M.dot(ch * .34), {r: c + o * .16, off: .5}));
+    if (rim === "fan") body.push(P(M.leaf(W * .62, o * 1.9), {r: 100 - o * .95}), ...[-1, 1].map(z => P(M.leaf(W * .5, o * 1.6), {r: 93 - o * .8, off: z * .2, tilt: z * .18})), P(M.leaf(ch * .4, o * 1.3), {r: c + o * .25, off: .5}));
+    if (rim === "bell") body.push(P(M.bell(W * 1.02, -o * 1.7), {r: 100 - o * .85}), P(M.dot(ch * .3), {r: c + o * .3, off: .5}), P(M.leaf(ch * .3, o * 1.1), {r: c + o * .1, off: .5}));
     if (rim === "scallop") for (const k of [0, .25, .5, .75]) body.push(P(M.dot(ch * .3), {r: 84 + (k % .5 ? 0 : 3), off: k}));
-    // кільця від середини до краю
-    let kinds = ["leaf", "drop", "heart", "dia", "tulip"]; const a = 13, b = c - (rim === "scallop" ? 12 : 3), H = (b - a) / 3;
+    // кільця від середини до краю: у кожному свій мотив
+    const n = c < 50 ? 2 : c > 80 ? pick([3, 4]) : pick([2, 3, 3]), a = 13, b = c - (rim === "scallop" ? 12 : 3), H = (b - a) / n; let kinds = ["leaf", "drop", "heart", "dia", "tulip", "star", "moon", "bell", "bird"];
     cuts.push([P(r() < .5 ? M.dot(5) : M.leaf(3.4, 9), {r: 7})]);
-    for (let i = 0; i < 3; i++) {
-      const R = a + H * (i + .5), w = R * TAU / N, off = i % 2 ? .5 : 0, k = pick(kinds); kinds = kinds.filter(x => x !== k);
-      cuts.push([P(M[k](Math.min(w * (.5 + r() * .12), H * 1.5), H * .84), {r: R, off})]);
-      const free = w * .4, s = Math.min(free * .7, H * .5);
-      cuts.push([P(r() < .5 ? M.dot(s * .8) : M[pick(["dia", "drop"])](s * .8, s * 1.3), {r: R + H * .12, off: off + .5})]);
-      if (w > 24) cuts.push([-1, 1].map(z => P(M.leaf(2.6, H * .62), {r: R, off: off + z * .29, tilt: z * .25})));
+    for (let i = 0; i < n; i++) {
+      const R = a + H * (i + .5), w = R * TAU / N, off = i % 2 ? .5 : 0, k = pick(kinds.filter(x => x !== "bird" || w > 24)); kinds = kinds.filter(x => x !== k);
+      cuts.push([P(M[k](Math.min(w * (.52 + r() * .12), H * 1.5), H * .84), {r: R, off})]);
+      const s = Math.min(w * .28, H * .5);
+      cuts.push([P(r() < .5 ? M.dot(s * .8) : M[pick(["dia", "drop", "star"])](s * .8, s * 1.3), {r: R + H * .12, off: off + .5})]);
+      if (w > 24) cuts.push([-1, 1].map(z => P(M.leaf(2.6, H * .62), {r: R, off: off + z * .31, tilt: z * .25})));
     }
     if (rim === "scallop") cuts.push([0, .25, .5, .75].map(k => P(M.dot(4.6), {r: 86, off: k})));
+    else if (rim === "twin") cuts.push([-1, 1].map(z => P(M.leaf(W * .16, o * .8), {r: c + o * .4, off: z * .17, tilt: z * -.1})), [P(M.dot(ch * .13), {r: c + o * .16, off: .5})], [P(M.drop(5, 10), {r: c - 2})]);
+    else if (rim === "fan") cuts.push([P(M.leaf(W * .13, o * .95), {r: c + o * .36})], [-1, 1].map(z => P(M.leaf(W * .1, o * .7), {r: c + o * .26, off: z * .2, tilt: z * .18})), [P(M.dot(5), {r: c, off: .5})]);
     else {
-      cuts.push([P(M[rim === "heart" ? "heart" : "leaf"](ch * (rim === "heart" ? .42 : .2), o * .72), {r: c + o * (rim === "heart" ? .5 : .42)})]);
-      cuts.push([-1, 1].map(z => P(M.leaf(3, o * .5), {r: c + o * .42, off: z * .24, tilt: z * .22})));
-      cuts.push([P(M.dia(7, 11), {r: c - 1, off: .5})]);
+      const m = {heart: "heart", star: "dia", bell: "drop"}[rim] || "leaf", f = m === "leaf" ? .2 : .36;
+      cuts.push([P(M[m](W * f, o * .72), {r: c + o * (m === "leaf" ? .42 : .46)})], [-1, 1].map(z => P(M.leaf(3, o * .5), {r: c + o * .36, off: z * .24, tilt: z * .22})), [P(rim === "bell" ? M.dot(ch * .12) : M.dia(7, 11), {r: rim === "bell" ? c + o * .3 : c - 1, off: .5})]);
     }
-    const x = {N, body, cuts}; memo.set(seed, x); return x;
+    const x = {N, body, cuts, rim}; memo.set(seed, x); return x;
   }
+  // десять паперів: у кожної витинанки дня свій, у шарів теж
+  const paper = (d, i, k = 0) => `--p${(cycle(d, 10, 5) + i * 3 + [0, 4, 7][k]) % 10}`;
   const stamp = (g, N, s, draw) => { for (let i = 0; i < N; i++) { g.save(); g.rotate((i + s.off) * TAU / N); g.translate(0, -s.r); g.rotate(s.tilt); draw(s.p); g.restore(); } };
   const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
   let probe; const css = v => { if (!/^--/.test(v)) return v; if (!probe) { probe = document.createElement("i"); probe.hidden = true; document.body.append(probe); } probe.style.color = `var(${v})`; return getComputedStyle(probe).color; };
@@ -80,7 +100,8 @@ const VYT = (() => {
     T(s); wedge(s, -half, half); s.clip(); s.fillStyle = css(col);
     if (only >= 0) { p.cuts[only]?.forEach(q => stamp(s, p.N, q, x => s.fill(x))); g.drawImage(side, 0, 0); return cv; }
     sheet(s, p, cuts); s.globalCompositeOperation = "source-atop"; s.fillStyle = "rgba(0,0,0,.1)"; wedge(s, -half, 0); s.fill();
-    s.strokeStyle = "rgba(255,255,255,.85)"; s.lineWidth = 1.1 / u; s.setLineDash([3.4 / u, 2.8 / u]);
+    s.fillStyle = css(col); { const v = parseInt(s.fillStyle.slice(1), 16); s.strokeStyle = (v >> 16) * .3 + (v >> 8 & 255) * .59 + (v & 255) * .11 > 165 ? "rgba(53,0,12,.7)" : "rgba(255,255,255,.88)"; }
+    ; s.lineWidth = 1.1 / u; s.setLineDash([3.4 / u, 2.8 / u]);
     p.cuts.slice(cuts).flat().forEach(q => stamp(s, p.N, q, x => s.stroke(x)));
     for (const k of [3, 2, 1]) { const b = mk(cv.width, cv.height), y = b.getContext("2d"); y.drawImage(side, 0, 0); y.globalCompositeOperation = "source-atop"; y.fillStyle = `rgba(40,0,10,${.2 + k * .08})`; y.fillRect(0, 0, b.width, b.height); g.drawImage(b, -k * 1.1 * u * d, k * .8 * u * d); }
     g.drawImage(side, 0, 0); return cv;
@@ -93,5 +114,5 @@ const VYT = (() => {
     g.globalCompositeOperation = "source-in"; g.fillStyle = css(col); g.fillRect(0, 0, px, px); g.globalCompositeOperation = "source-over"; return cv;
   }
   const size = seed => plan(seed).cuts.length;
-  return {full, fold, outline, size, rng};
+  return {full, fold, outline, size, rng, paper, plan, css};
 })();
